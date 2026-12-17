@@ -14,25 +14,40 @@ A macOS menu bar app that shows how much Claude Code, Codex and Antigravity quot
 - **Live quota.** 5-hour and weekly percent left, with ticking reset countdowns. Codex banked resets are included.
 - **One recommendation.** It puts expiring resets first, then windows about to close with quota left, then the provider with the healthiest budget.
 - **Soft Awake.** Keeps the Mac and display awake for 1h, 3h, until the next 5h reset, or until you stop it.
-- **Lid-Closed Mode.** Keeps the Mac running with the lid shut, with a visible warning until you turn it off.
+- **Lid-Closed Mode.** Keeps the Mac running with the lid shut, with a visible warning until you turn it off. Asks for your Mac password.
 - **Heat and battery guard.** Shows thermal state, battery and load, and warns you if the Mac is hot or low on battery while being kept awake.
 - **Manual entry.** Any other provider can be tracked by hand or by pasting its usage text.
 
 ## Set it up
 
-You need:
+There is no ready-made download. You build the app on your own Mac with these five steps.
 
-- An Apple silicon Mac. It is built for macOS 15 or later, but has only been tested on macOS 27.
-- Apple's Command Line Tools with Swift 6 or later. Full Xcode is not needed. If `swift --version` fails, run `xcode-select --install`.
-- For live numbers, at least one of these installed and signed in with your own subscription:
+### 1. Check your Mac
 
-| Provider | Check that this works in Terminal |
-|---|---|
-| Claude Code | `claude -p "/usage"` |
-| Codex | `codex login status` |
-| Antigravity | `agy usage` |
+You need an Apple silicon Mac. QuotaBar is built for macOS 15 or later, but has only been tested on macOS 27.
 
-Then build and install:
+### 2. Install Apple's Command Line Tools
+
+```sh
+xcode-select --install
+swift --version    # needs 6.0 or later
+```
+
+If it says the tools are already installed, carry on. Full Xcode is not needed.
+
+### 3. Sign in to the tools you use
+
+QuotaBar reads your quota through each provider's official command line tool. You need at least one, installed and signed in with your own subscription. Run the check for each one you use:
+
+| Provider | Check | It works if you see |
+|---|---|---|
+| Claude Code | `claude -p "/usage"` | `Current session: …% used` |
+| Codex | `codex login status` | `Logged in using ChatGPT` |
+| Antigravity | `agy usage` | `Weekly Limit Remaining` |
+
+If `agy` is not found, try `~/.gemini/bin/agy usage`.
+
+### 4. Build and install
 
 ```sh
 git clone https://github.com/andreedyson/quota-bar.git
@@ -40,15 +55,20 @@ cd quota-bar
 scripts/build-app.sh --install
 ```
 
-This builds the app on your Mac, copies it to `/Applications` and starts it. Click the gauge icon in the menu bar. Leave out `--install` to only build and run `build/QuotaBar.app`.
+This copies QuotaBar to `/Applications` and starts it. Leave out `--install` to only build and run `build/QuotaBar.app`.
 
-To start it at login, add it in **System Settings › General › Login Items**.
+### 5. Open it
+
+Click the gauge icon in the menu bar. Your numbers appear within a few seconds. To start QuotaBar at login, add it in **System Settings › General › Login Items**.
+
+To update later, run `git pull` and then `scripts/build-app.sh --install` again. Your settings are kept.
 
 ### After the first launch
 
 - **A provider you don't use:** click it, then **Options › Hide Provider**.
 - **More than one Claude login:** each `~/.claude-*` folder appears under **Options › Usage**. Use **Add Provider** to track several.
 - **Reminders:** click the bell and allow notifications. This also turns on the heat and battery alerts.
+- **Logos:** QuotaBar shows the icon of the Claude, ChatGPT or Antigravity app if it is installed on your Mac. Otherwise you see a colored dot, as in the screenshot above.
 
 ### If a provider says "Not updating"
 

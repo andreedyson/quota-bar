@@ -34,7 +34,7 @@ struct ProviderRow: View {
             .clipped()
         } else {
             HStack(spacing: 8) {
-                Circle().fill(.quaternary).frame(width: 8, height: 8)
+                ProviderLogo(provider: provider)
                 Text(provider.name).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 Toggle("Show \(provider.name)", isOn: Binding(
@@ -53,7 +53,7 @@ struct ProviderRow: View {
             withAnimation(.drawer) { store.expandedID = isExpanded ? nil : provider.id }
         } label: {
             HStack(spacing: 8) {
-                Circle().fill(provider.accent.color).frame(width: 8, height: 8)
+                ProviderLogo(provider: provider)
                 Text(provider.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 if provider.source != nil, sync.status(of: provider.id).error != nil {
                     Text("Not updating").font(.system(size: 11)).foregroundStyle(Color.warning)
@@ -73,7 +73,7 @@ struct ProviderRow: View {
                     .foregroundStyle(isHovering ? .primary : .tertiary)
                     .rotationEffect(.degrees(isExpanded ? 180 : 0))
             }
-            .frame(height: 19)
+            .frame(height: 20)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
