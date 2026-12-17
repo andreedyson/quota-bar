@@ -62,7 +62,21 @@
 
 ## Set it up
 
-There is no ready-made download. Build and install it locally on your Mac in five quick steps.
+### Install via Homebrew (recommended)
+
+```sh
+brew install --cask andreedyson/tap/quotabar
+```
+
+> **Unsigned open-source build:** If macOS Gatekeeper blocks launch, run `xattr -dr com.apple.quarantine /Applications/QuotaBar.app` (or install with `brew install --cask --no-quarantine andreedyson/tap/quotabar`).
+
+To update later, run `brew upgrade --cask quotabar`. Your settings are kept.
+
+---
+
+### Or build from source
+
+Build and install locally on your Mac in five quick steps:
 
 ### 1. Check your Mac
 
