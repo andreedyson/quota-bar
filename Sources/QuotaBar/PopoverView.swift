@@ -29,6 +29,7 @@ struct PopoverView: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.never)
             .frame(maxHeight: maxListHeight)
             Hairline()
             GuardPanel(store: store, monitor: monitor)

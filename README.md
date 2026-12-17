@@ -13,6 +13,7 @@ A macOS menu bar app that shows how much Claude Code, Codex and Antigravity quot
 
 - **Live quota.** 5-hour and weekly percent left, with ticking reset countdowns. Codex banked resets are included.
 - **One recommendation.** It puts expiring resets first, then windows about to close with quota left, then the provider with the healthiest budget.
+- **Pace at a glance.** The mark on each bar is where an even pace would put you. A bar past the mark has room to spare; a bar short of it is being used too fast.
 - **Pace warning.** If you are on course to run out before the reset, it says when, and how much an hour or a day would last.
 - **Soft Awake.** Keeps the Mac and display awake for 1h, 3h, until the next 5h reset, or until you stop it.
 - **Lid-Closed Mode.** Keeps the Mac running with the lid shut, with a visible warning until you turn it off. Asks for your Mac password.

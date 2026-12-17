@@ -85,6 +85,7 @@ struct ProviderEditor: View {
         if !paces.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(paces, id: \.kind) { Text($0.summary(now: store.now)) }
+                Text("Bar short of the mark: slow down. Past it: room to spare.").foregroundStyle(.tertiary)
             }
             .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
         }

@@ -41,6 +41,14 @@ import Testing
         #expect(provider("B", weekly: (50, 6.1 * day)).paceWarning(now: now) != nil)
     }
 
+    @Test func evenPaceMark() {
+        #expect(QuotaWindow(remaining: 10, resetsAt: now + 2.5 * hour).evenPace(.session, at: now) == 50)
+        #expect(QuotaWindow(remaining: 10, resetsAt: now + 7 * day).evenPace(.weekly, at: now) == 100)
+        #expect(QuotaWindow(remaining: 10, resetsAt: now + 8 * day).evenPace(.weekly, at: now) == 100)
+        #expect(QuotaWindow(remaining: 10, resetsAt: now).evenPace(.session, at: now) == nil)
+        #expect(QuotaWindow(remaining: 10).evenPace(.session, at: now) == nil)
+    }
+
     @Test func showsTheWorseWindow() {
         // 5h runs out half an hour early, the week almost two days early.
         let p = provider("A", session: (77, 3.97 * hour), weekly: (18, 2.86 * day))

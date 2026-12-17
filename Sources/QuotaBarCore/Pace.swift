@@ -61,6 +61,13 @@ public struct Pace: Equatable, Sendable {
     }
 }
 
+extension QuotaWindow {
+    /// Percent that would be left right now if the quota were spread evenly until the reset.
+    public func evenPace(_ kind: WindowKind, at now: Date) -> Double? {
+        timeLeft(at: now).map { min(1, $0 / kind.duration) * 100 }
+    }
+}
+
 extension Provider {
     public func pace(_ kind: WindowKind, now: Date) -> Pace? {
         guard let window = self[kind], let updatedAt else { return nil }

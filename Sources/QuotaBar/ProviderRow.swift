@@ -106,6 +106,8 @@ private struct MeterLine: View {
     var body: some View {
         let isKnown = provider.updatedAt != nil
         let remaining = window.effectiveRemaining(at: store.now)
+        let evenPace = isKnown ? window.evenPace(kind, at: store.now) : nil
+        let isTooFast = provider.pace(kind, now: store.now)?.isTooFast == true
         HStack(spacing: 8) {
             Text(kind == .session ? "5h" : "Week")
                 .foregroundStyle(.secondary)
@@ -118,6 +120,17 @@ private struct MeterLine: View {
                     }
                 }
                 .frame(height: 5)
+                .overlay {
+                    if let evenPace {
+                        GeometryReader { proxy in
+                            Capsule().fill(isTooFast ? Color.warning : .primary)
+                                .frame(width: 2, height: 11)
+                                .position(x: min(proxy.size.width - 1, max(1, proxy.size.width * evenPace / 100)),
+                                          y: proxy.size.height / 2)
+                        }
+                    }
+                }
+                .help(evenPace.map { paceHelp(remaining: remaining, even: $0) } ?? "")
             Text(isKnown ? "\(Int(remaining))%" : "–")
                 .fontWeight(.semibold)
                 .foregroundStyle(!isKnown ? AnyShapeStyle(.tertiary)
@@ -147,5 +160,13 @@ private struct MeterLine: View {
         .lineLimit(1)
         .frame(height: 15)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(evenPace.map { paceHelp(remaining: remaining, even: $0) } ?? "")
+    }
+
+    private func paceHelp(remaining: Double, even: Double) -> String {
+        let gap = Int((remaining - even).rounded())
+        let position = gap == 0 ? "You are right on it."
+            : gap > 0 ? "You have \(gap)% more than that." : "You have \(-gap)% less than that."
+        return "The mark shows an even pace: \(Int(even.rounded()))% left by now. \(position)"
     }
 }
