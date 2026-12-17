@@ -22,9 +22,13 @@ struct ProviderLogo: View {
         .accessibilityHidden(true)
     }
 
+    /// `--no-logos` keeps other companies' artwork out of published screenshots.
+    private static let isEnabled = !CommandLine.arguments.contains("--no-logos")
+
     @MainActor private static var cache: [String: NSImage] = [:]
 
     @MainActor private static func icon(for provider: Provider) -> NSImage? {
+        guard isEnabled else { return nil }
         for id in appIDs(for: provider) {
             if let hit = cache[id] { return hit }
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }

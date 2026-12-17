@@ -87,7 +87,8 @@ private struct BurnBanner: View {
     private var saving: String? {
         let pickID = store.recommendation.providerID
         let names = store.providers
-            .filter { $0.isEnabled && $0.id != pickID && BurnEngine.verdict(for: $0, now: store.now) == .save }
+            .filter { $0.isEnabled && $0.id != pickID && BurnEngine.verdict(for: $0, now: store.now) == .save
+                && $0.paceWarning(now: store.now) == nil }
             .map(\.name)
         return names.isEmpty ? nil : "Save \(names.formatted(.list(type: .and)))"
     }

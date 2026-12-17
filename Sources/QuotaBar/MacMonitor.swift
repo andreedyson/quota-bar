@@ -13,6 +13,11 @@ final class MacMonitor {
     private(set) var thermal = ThermalLevel.nominal
     private(set) var battery: Battery?
     private(set) var load = 0.0
+    private(set) var chipTemperature: Double?
+    private(set) var batteryTemperature: Double?
+    /// Busy app, full memory or low disk. Empty when all is well.
+    private(set) var notes: [String] = []
+    private(set) var memoryDetail = ""
     private(set) var isSleepDisabled = false
     private(set) var isChangingLidMode = false
     private(set) var lidModeError: String?
@@ -27,10 +32,14 @@ final class MacMonitor {
     /// Called with true while the macOS password dialog is up.
     @ObservationIgnored var onPasswordPrompt: (Bool) -> Void = { _ in }
     @ObservationIgnored private var lastReading = Date.distantPast
-    @ObservationIgnored private var lastRiskIsHeat: Bool?
+    @ObservationIgnored private var lastAlert: (isHeat: Bool, at: Date)?
+    @ObservationIgnored private var wasAtRisk = false
+    @ObservationIgnored private let sensors = TemperatureSensors()
+    @ObservationIgnored private var busiest: BusyApp?
+    @ObservationIgnored private var lastNotes = Date.distantPast
 
     var isAwake: Bool { isSoftAwake || isSleepDisabled }
-    var risk: PowerRisk? { PowerGuard.risk(isAwake: isAwake, thermal: thermal, battery: battery) }
+    var risk: PowerRisk? { PowerGuard.risk(isAwake: isAwake, thermal: thermal, battery: battery, batteryTemperature: batteryTemperature) }
 
     // MARK: Polling
 
@@ -40,6 +49,7 @@ final class MacMonitor {
             lastReading = now
             readSensors()
         }
+        if isVisible, now.timeIntervalSince(lastNotes) >= 10 { readNotes(now: now) }
         refreshSleepDisabled()
     }
 
@@ -61,6 +71,29 @@ final class MacMonitor {
         if power != battery { battery = power }
         var averages = [0.0, 0, 0]
         if getloadavg(&averages, 3) > 0 { load = averages[0] }
+        let temperatures = sensors.read()
+        chipTemperature = MacHealth.chipTemperature(temperatures.chip)
+        batteryTemperature = MacHealth.batteryTemperature(temperatures.battery)
+    }
+
+    /// Only runs while the popover is open, and only looks for a busy app when the Mac is warm.
+    private func readNotes(now: Date) {
+        lastNotes = now
+        Task {
+            if thermal >= .fair {
+                let result = await Command.run("/bin/ps", ["-Aeo", "pcpu=,comm="])
+                busiest = BusyApp.busiest(inPsOutput: result.output, excluding: "QuotaBar")
+            }
+            var level: Int32 = 1, size = MemoryLayout<Int32>.size
+            sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0)
+            memoryDetail = level >= 4 ? "Memory pressure: critical" : level >= 2 ? "Memory pressure: high" : "Memory pressure: normal"
+            let disk = try? URL(fileURLWithPath: NSHomeDirectory())
+                .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            let found = MacHealth.notes(
+                thermal: thermal, busiest: busiest, isMemoryCritical: level >= 4,
+                freeDiskBytes: disk?.volumeAvailableCapacityForImportantUsage)
+            if found != notes { notes = found }
+        }
     }
 
     private static func readBattery() -> Battery? {
@@ -96,9 +129,15 @@ final class MacMonitor {
     /// Returns a risk once when it begins, not on every tick.
     func newRisk() -> PowerRisk? {
         let current = risk
-        let isHeat: Bool? = current.map { if case .heat = $0 { true } else { false } }
-        defer { lastRiskIsHeat = isHeat }
-        return isHeat != nil && isHeat != lastRiskIsHeat ? current : nil
+        defer { wasAtRisk = current != nil }
+        guard let current else { return nil }
+        let isHeat = if case .lowBattery = current { false } else { true }
+        if let lastAlert, lastAlert.isHeat == isHeat {
+            // A reading hovering around its limit must not alert again and again.
+            if wasAtRisk || Date().timeIntervalSince(lastAlert.at) < 15 * 60 { return nil }
+        }
+        lastAlert = (isHeat, Date())
+        return current
     }
 
     // MARK: Soft Awake
@@ -146,7 +185,7 @@ final class MacMonitor {
         guard isSoftAwake else { return }
         stopSoftAwake()
         switch risk {
-        case .heat: safeguardNote = "Soft Awake was turned off because the Mac got hot."
+        case .heat, .hotBattery: safeguardNote = "Soft Awake was turned off because the Mac got hot."
         case .lowBattery: safeguardNote = "Soft Awake was turned off because the battery is low."
         }
     }
@@ -195,7 +234,11 @@ final class MacMonitor {
         return isSleepDisabled == disabled
     }
 
-    func setPreview(thermal: ThermalLevel, battery: Battery, load: Double, sleepDisabled: Bool, softAwakeEndsAt: Date?) {
+    func setPreview(thermal: ThermalLevel, battery: Battery, load: Double, sleepDisabled: Bool, softAwakeEndsAt: Date?,
+                    chip: Double, batteryHeat: Double, notes: [String]) {
+        chipTemperature = chip
+        batteryTemperature = batteryHeat
+        self.notes = notes
         self.thermal = thermal
         self.battery = battery
         self.load = load

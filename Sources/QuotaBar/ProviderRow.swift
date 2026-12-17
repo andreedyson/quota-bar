@@ -21,6 +21,11 @@ struct ProviderRow: View {
                             }
                         }
                     }
+                    if let pace = provider.paceWarning(now: store.now) {
+                        Text(pace.warning(now: store.now))
+                            .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.warning)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, Layout.gutter)
                 .padding(.vertical, 12)
@@ -59,7 +64,11 @@ struct ProviderRow: View {
                     Text("Not updating").font(.system(size: 11)).foregroundStyle(Color.warning)
                 }
                 switch BurnEngine.verdict(for: provider, now: store.now) {
-                case .save: Text("Save").font(.system(size: 11)).foregroundStyle(.secondary)
+                case .save:
+                    // The slow-down line already says it.
+                    if provider.paceWarning(now: store.now) == nil {
+                        Text("Save").font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
                 case .out: Text("Used up").font(.system(size: 11)).foregroundStyle(Color.danger)
                 case .unknown, .ready: EmptyView()
                 }

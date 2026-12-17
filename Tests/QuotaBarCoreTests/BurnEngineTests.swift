@@ -51,7 +51,6 @@ import Testing
         let a = provider("A", session: (100, nil), weekly: (75, 6.5 * day))
         let b = provider("B", session: (100, nil), weekly: (70, 2 * day))
         #expect(BurnEngine.recommend([a, b], now: now).providerID == b.id)
-        #expect(BurnEngine.verdict(for: a, now: now) == .save)
         #expect(BurnEngine.verdict(for: b, now: now) == .ready)
     }
 

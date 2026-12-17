@@ -13,9 +13,11 @@ A macOS menu bar app that shows how much Claude Code, Codex and Antigravity quot
 
 - **Live quota.** 5-hour and weekly percent left, with ticking reset countdowns. Codex banked resets are included.
 - **One recommendation.** It puts expiring resets first, then windows about to close with quota left, then the provider with the healthiest budget.
+- **Pace warning.** If you are on course to run out before the reset, it says when, and how much an hour or a day would last.
 - **Soft Awake.** Keeps the Mac and display awake for 1h, 3h, until the next 5h reset, or until you stop it.
 - **Lid-Closed Mode.** Keeps the Mac running with the lid shut, with a visible warning until you turn it off. Asks for your Mac password.
-- **Heat and battery guard.** Shows thermal state, battery and load, and warns you if the Mac is hot or low on battery while being kept awake.
+- **Heat and battery guard.** Shows thermal state, chip and battery temperature, and load. It warns you if the Mac is hot or low on battery while being kept awake.
+- **Quiet by default.** The busiest app, full memory and low disk space only appear when the Mac is warm or running out.
 - **Manual entry.** Any other provider can be tracked by hand or by pasting its usage text.
 
 ## Set it up
@@ -94,6 +96,8 @@ QuotaBar is an unofficial project, not affiliated with or endorsed by Anthropic,
 ## Good to know
 
 - **Percentages mean quota left.** Pasting `39% used` stores 61%. A bare `39%` is read as 39% left. You see what was understood before applying it.
+- **Pace is an average** since the window started, so a short burst early on can trigger a warning that fades later.
+- **Temperatures use an undocumented Apple interface.** A macOS update could remove them. QuotaBar then hides the numbers and keeps the thermal state.
 - **Antigravity** shows the Gemini model group, not the separate Claude and GPT group.
 - **Claude Code does not report banked resets,** so add those yourself.
 - **Soft Awake does not work with the lid closed.** Use Lid-Closed Mode for that.
@@ -116,7 +120,7 @@ scripts/build-app.sh       # build and run build/QuotaBar.app
 - `Sources/QuotaBarCore`: models, parsers and the recommendation engine. No UI.
 - `Sources/QuotaBar`: menu bar item, popover, usage sync, power monitoring, notifications.
 
-Run `build/QuotaBar.app/Contents/MacOS/QuotaBar` with `--render-previews <folder>` to write the popover as PNGs with sample data, or with `--open` to open the popover at launch. Set `QUOTABAR_STATE_DIR` to use a separate data folder.
+Run `build/QuotaBar.app/Contents/MacOS/QuotaBar` with `--render-previews <folder>` to write the popover as PNGs with sample data (add `--no-logos` for screenshots you publish), or with `--open` to open the popover at launch. Set `QUOTABAR_STATE_DIR` to use a separate data folder.
 
 Use `@ViewState` instead of `@State`. The macOS 27 SDK makes `@State` a macro that needs full Xcode; see `Theme.swift`.
 

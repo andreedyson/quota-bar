@@ -8,7 +8,14 @@ struct GuardPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            healthStrip
+            VStack(alignment: .leading, spacing: 6) {
+                healthStrip
+                if !monitor.notes.isEmpty {
+                    Text(monitor.notes.joined(separator: " · "))
+                        .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let risk = monitor.risk { riskBanner(risk) }
             if let note = monitor.safeguardNote {
                 HStack {
@@ -30,18 +37,19 @@ struct GuardPanel: View {
     private var healthStrip: some View {
         HStack(spacing: 14) {
             reading(
-                "thermometer.medium", monitor.thermal.label,
+                "thermometer.medium", monitor.thermal.label, detail: degrees(monitor.chipTemperature),
                 color: monitor.thermal >= .serious ? .danger : monitor.thermal == .fair ? .warning : nil,
-                help: "Thermal state reported by macOS")
+                help: "Thermal state reported by macOS, and the hottest part of the chip")
             if let battery = monitor.battery {
                 reading(
-                    batterySymbol(battery), "\(battery.percent)%",
-                    color: battery.percent < 20 && !battery.isPluggedIn ? .danger : nil,
+                    batterySymbol(battery), "\(battery.percent)%", detail: degrees(monitor.batteryTemperature),
+                    color: (battery.percent < 20 && !battery.isPluggedIn)
+                        || (monitor.batteryTemperature ?? 0) >= PowerGuard.hotBattery ? .danger : nil,
                     help: battery.isCharging ? "Charging" : battery.isPluggedIn ? "Plugged in" : "On battery")
             }
             reading(
                 "cpu", "Load \(monitor.load.formatted(.number.precision(.fractionLength(1))))", color: nil,
-                help: "1-minute load average across \(ProcessInfo.processInfo.activeProcessorCount) cores")
+                help: "1-minute load average across \(ProcessInfo.processInfo.activeProcessorCount) cores. \(monitor.memoryDetail)")
             Spacer(minLength: 0)
             Menu {
                 Toggle("Turn Off Soft Awake When Hot or Below 20%", isOn: Binding(
@@ -58,14 +66,24 @@ struct GuardPanel: View {
         }
     }
 
-    private func reading(_ symbol: String, _ text: String, color: Color?, help: String) -> some View {
+    private func degrees(_ celsius: Double?) -> String? {
+        guard let celsius else { return nil }
+        let usesFahrenheit = Locale.current.measurementSystem == .us
+        return usesFahrenheit ? "\(Int((celsius * 9 / 5 + 32).rounded()))°F" : "\(Int(celsius.rounded()))°C"
+    }
+
+    private func reading(_ symbol: String, _ text: String, detail: String? = nil, color: Color?, help: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(color ?? .secondary)
             Text(text).font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(color ?? .primary)
+            if let detail {
+                Text(detail).font(.system(size: 11)).monospacedDigit().foregroundStyle(color ?? .secondary)
+            }
         }
+        .fixedSize()
         .help(help)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(help): \(text)")
+        .accessibilityLabel("\(help): \(text) \(detail ?? "")")
     }
 
     private func batterySymbol(_ battery: Battery) -> String {
@@ -85,6 +103,7 @@ struct GuardPanel: View {
             Group {
                 switch risk {
                 case .heat: Text("Your Mac is hot and can't sleep. Keep it out of the bag.")
+                case .hotBattery: Text("The battery is hot and your Mac can't sleep. Let it cool down.")
                 case .lowBattery(let percent): Text("Battery is at \(percent)% and your Mac can't sleep.")
                 }
             }

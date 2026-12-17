@@ -33,7 +33,6 @@ public enum BurnEngine {
     public static let weeklyHorizon: TimeInterval = 24 * 3600
     static let emptyThreshold = 2.0
     static let lowWeekly = 15.0
-    static let paceTolerance = 15.0
 
     /// Weekly percent left minus the percent of the week left. Negative means burning too fast.
     public static func weeklySurplus(_ provider: Provider, now: Date) -> Double? {
@@ -50,7 +49,7 @@ public enum BurnEngine {
         // Close to the weekly reset there is nothing left to save for.
         if let left = provider.weekly?.timeLeft(at: now), left <= weeklyHorizon { return .ready }
         if let weekly, weekly < lowWeekly { return .save }
-        if let surplus = weeklySurplus(provider, now: now), surplus < -paceTolerance { return .save }
+        if provider.pace(.weekly, now: now)?.isTooFast == true { return .save }
         return .ready
     }
 
@@ -98,8 +97,12 @@ public enum BurnEngine {
         }
         if verdict(for: provider, now: now) == .out { return nil }
 
+        // "Burn" is only right when quota would go to waste: the current pace leaves some unused,
+        // and the weekly budget can afford it.
         if let session = provider.session, let left = session.timeLeft(at: now),
-           left <= sessionHorizon, session.remaining >= 10 {
+           left <= sessionHorizon, session.remaining >= 10,
+           provider.pace(.session, now: now)?.leftover ?? 100 >= 10,
+           verdict(for: provider, now: now) != .save {
             return Recommendation(
                 kind: .burnWindow(.session), providerID: provider.id,
                 sentence: "Burn \(provider.name), \(Int(session.remaining))% resets soon",
@@ -107,7 +110,8 @@ public enum BurnEngine {
                 score: 2000 + 100 * (1 - left / sessionHorizon) + session.remaining / 2)
         }
         if let window = provider.weekly, let left = window.timeLeft(at: now),
-           left <= weeklyHorizon, window.remaining >= 10 {
+           left <= weeklyHorizon, window.remaining >= 10,
+           provider.pace(.weekly, now: now)?.leftover ?? 100 >= 10 {
             return Recommendation(
                 kind: .burnWindow(.weekly), providerID: provider.id,
                 sentence: "Burn \(provider.name), \(Int(window.remaining))% weekly resets soon",
@@ -116,7 +120,7 @@ public enum BurnEngine {
         }
 
         let room = weekly ?? provider.session?.effectiveRemaining(at: now) ?? 0
-        let isSaving = verdict(for: provider, now: now) == .save
+        let isSaving = verdict(for: provider, now: now) == .save || provider.paceWarning(now: now) != nil
         let surplus = weeklySurplus(provider, now: now) ?? 0
         return Recommendation(
             kind: .useHealthy, providerID: provider.id,

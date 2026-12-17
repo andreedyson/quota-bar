@@ -46,6 +46,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let title: String
         switch risk {
         case .heat(let level): title = "Your Mac is hot (\(level.label))"
+        case .hotBattery: title = "Your Mac's battery is hot"
         case .lowBattery(let percent): title = "Battery at \(percent)% while awake"
         }
         let body = stoppedSoftAwake

@@ -25,7 +25,8 @@ enum PreviewRenderer {
         store.update(store.providers[0].id) { p, _ in if scene == .editing { p.source = nil } }
         if scene != .fresh {
             store.update(store.providers[0].id) { p, now in
-                p.session = QuotaWindow(remaining: 61, resetsAt: now + 0.97 * hour)
+                p.session = scene == .warning ? QuotaWindow(remaining: 31, resetsAt: now + 3 * hour)
+                    : QuotaWindow(remaining: 61, resetsAt: now + 0.97 * hour)
                 p.weekly = QuotaWindow(remaining: 44, resetsAt: now + 3 * day + 4.2 * hour)
                 p.tickets = [ResetTicket(expiresAt: now + (scene == .warning ? 3 : 60) * hour)]
                 p.updatedAt = now
@@ -42,8 +43,10 @@ enum PreviewRenderer {
         }
         monitor.setPreview(
             thermal: scene == .warning ? .serious : .nominal,
-            battery: Battery(percent: 78, isPluggedIn: scene == .fresh, isCharging: false), load: 2.4,
-            sleepDisabled: scene == .warning, softAwakeEndsAt: scene == .busy ? now + 2.2 * hour : nil)
+            battery: Battery(percent: scene == .warning ? 100 : 78, isPluggedIn: scene == .fresh, isCharging: false), load: scene == .warning ? 12.4 : 2.4,
+            sleepDisabled: scene == .warning, softAwakeEndsAt: scene == .busy ? now + 2.2 * hour : nil,
+            chip: scene == .warning ? 102 : 48, batteryHeat: scene == .warning ? 45 : 31,
+            notes: scene == .warning ? ["Visual Studio Code is using 312% CPU", "Memory is full", "6\u{00A0}GB\u{00A0}disk\u{00A0}left"] : [])
         if scene == .editing { store.expandedID = store.providers[0].id }
 
         let view = NSHostingView(rootView: PopoverView(

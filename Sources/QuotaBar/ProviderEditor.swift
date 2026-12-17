@@ -20,6 +20,7 @@ struct ProviderEditor: View {
                 }
                 actions
             }
+            paceSummary
             tickets
             identity
         }
@@ -76,6 +77,16 @@ struct ProviderEditor: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var paceSummary: some View {
+        let paces = WindowKind.allCases.compactMap { provider.pace($0, now: store.now) }
+        if !paces.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(paces, id: \.kind) { Text($0.summary(now: store.now)) }
+            }
+            .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
         }
     }
 
