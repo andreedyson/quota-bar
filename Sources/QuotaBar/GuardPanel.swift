@@ -146,7 +146,8 @@ struct GuardPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 title("Lid-Closed Mode",
-                      monitor.isSleepDisabled ? "System sleep is off (awake)" : "Sleeps when closed (normal)",
+                      monitor.isChangingLidMode ? "Waiting for your password…"
+                          : monitor.isSleepDisabled ? "System sleep is off (awake)" : "Sleeps when closed (normal)",
                       symbol: "laptopcomputer", color: monitor.isSleepDisabled ? .warning : nil)
                 Spacer(minLength: 4)
                 if monitor.isChangingLidMode {
@@ -166,7 +167,8 @@ struct GuardPanel: View {
             }
             .help("Runs pmset -a disablesleep with your admin password, like the awake and normal aliases")
             if let error = monitor.lidModeError {
-                Text(error).font(.system(size: 11)).foregroundStyle(Color.danger).padding(.leading, 28)
+                Text(error).font(.system(size: 11)).foregroundStyle(Color.danger)
+                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 28)
             }
         }
     }

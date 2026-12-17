@@ -57,6 +57,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             notifier.reschedule(for: store.state, now: store.now)
             updateStatusItem()
         }
+        monitor.onPasswordPrompt = { [weak self] isUp in
+            guard let self else { return }
+            // Stay open behind the password dialog, so the result is visible.
+            popover.behavior = isUp ? .applicationDefined : .transient
+            if !isUp, popover.isShown {
+                NSApp.activate()
+                popover.contentViewController?.view.window?.makeKey()
+            }
+            updateStatusItem()
+        }
         NotificationCenter.default.addObserver(
             forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in

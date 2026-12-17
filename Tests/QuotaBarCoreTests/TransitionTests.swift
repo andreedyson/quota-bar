@@ -81,9 +81,6 @@ import Testing
         #expect(PowerGuard.risk(isAwake: true, thermal: .serious, battery: low) == .heat(.serious))
         #expect(PowerGuard.risk(isAwake: true, thermal: .fair, battery: low) == .lowBattery(19))
         #expect(PowerGuard.risk(isAwake: true, thermal: .fair, battery: Battery(percent: 5, isPluggedIn: true, isCharging: true)) == nil)
-        #expect(PowerGuard.sleepDisabled(inPmsetOutput: "System-wide:\n SleepDisabled\t\t1\n") == true)
-        #expect(PowerGuard.sleepDisabled(inPmsetOutput: " SleepDisabled 0") == false)
-        #expect(PowerGuard.sleepDisabled(inPmsetOutput: "sleep 1") == nil)
     }
 
     @Test func stateSurvivesSaveAndBadFileIsKept() throws {

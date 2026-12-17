@@ -24,7 +24,8 @@ final class MacMonitor {
     var lastPreset = Preset.oneHour
 
     @ObservationIgnored private var caffeinate: Process?
-    @ObservationIgnored private var lastPmsetCheck = Date.distantPast
+    /// Called with true while the macOS password dialog is up.
+    @ObservationIgnored var onPasswordPrompt: (Bool) -> Void = { _ in }
     @ObservationIgnored private var lastReading = Date.distantPast
     @ObservationIgnored private var lastRiskIsHeat: Bool?
 
@@ -39,7 +40,7 @@ final class MacMonitor {
             lastReading = now
             readSensors()
         }
-        if now.timeIntervalSince(lastPmsetCheck) >= (isVisible ? 10 : 60) { refreshSleepDisabled() }
+        refreshSleepDisabled()
     }
 
     func refreshAll() {
@@ -78,13 +79,18 @@ final class MacMonitor {
         return nil
     }
 
-    /// `pmset -g` needs no privileges, so the real system value is always shown.
-    func refreshSleepDisabled() {
-        lastPmsetCheck = Date()
-        Task {
-            let result = await Command.run("/usr/bin/pmset", ["-g"])
-            if let value = PowerGuard.sleepDisabled(inPmsetOutput: result.output) { isSleepDisabled = value }
-        }
+    /// The live kernel value, readable without privileges. This is what `pmset -g` prints.
+    private static func readSleepDisabled() -> Bool {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0 else { return false }
+        defer { IOObjectRelease(root) }
+        let value = IORegistryEntryCreateCFProperty(root, "SleepDisabled" as CFString, kCFAllocatorDefault, 0)
+        return value?.takeRetainedValue() as? Bool ?? false
+    }
+
+    private func refreshSleepDisabled() {
+        let value = Self.readSleepDisabled()
+        if value != isSleepDisabled { isSleepDisabled = value }
     }
 
     /// Returns a risk once when it begins, not on every tick.
@@ -160,15 +166,32 @@ final class MacMonitor {
     @discardableResult
     func setSleepDisabled(_ disabled: Bool) async -> Bool {
         guard !isChangingLidMode else { return false }
-        isChangingLidMode = true
         lidModeError = nil
-        defer { isChangingLidMode = false }
+        // The setting can change outside the app. Never ask for a password to set what is already set.
+        refreshSleepDisabled()
+        guard isSleepDisabled != disabled else { return true }
+
+        isChangingLidMode = true
+        onPasswordPrompt(true)
+        defer {
+            isChangingLidMode = false
+            onPasswordPrompt(false)
+        }
         let script = "do shell script \"/usr/bin/pmset -a disablesleep \(disabled ? 1 : 0)\" with administrator privileges"
         let result = await Command.run("/usr/bin/osascript", ["-e", script])
+        // The system may apply the change a moment after the command returns.
+        if result.status == 0 {
+            for _ in 0..<30 where Self.readSleepDisabled() != disabled {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        refreshSleepDisabled()
         let cancelled = result.error.contains("-128")
-        if result.status != 0, !cancelled { lidModeError = "Could not change sleep settings. Try again." }
-        let check = await Command.run("/usr/bin/pmset", ["-g"])
-        if let value = PowerGuard.sleepDisabled(inPmsetOutput: check.output) { isSleepDisabled = value }
+        if isSleepDisabled != disabled, !cancelled {
+            lidModeError = disabled
+                ? "Could not turn this on. Try again."
+                : "Still on. Try again, or run in Terminal: sudo pmset -a disablesleep 0"
+        }
         return isSleepDisabled == disabled
     }
 

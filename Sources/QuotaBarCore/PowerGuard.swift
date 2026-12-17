@@ -40,13 +40,4 @@ public enum PowerGuard {
         if let battery, !battery.isPluggedIn, battery.percent < 20 { return .lowBattery(battery.percent) }
         return nil
     }
-
-    /// Reads `SleepDisabled` from `pmset -g`. Nil when the line is missing.
-    public static func sleepDisabled(inPmsetOutput output: String) -> Bool? {
-        for line in output.split(separator: "\n") {
-            let parts = line.split(whereSeparator: \.isWhitespace)
-            if parts.count >= 2, parts[0] == "SleepDisabled" { return parts[1] == "1" }
-        }
-        return nil
-    }
 }
