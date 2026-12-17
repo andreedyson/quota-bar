@@ -1,33 +1,72 @@
+<div align="center">
+
 # QuotaBar
 
-A macOS menu bar app that shows how much Claude Code, Codex and Antigravity quota you have left, when it resets, and which one to use right now. It can also keep your Mac awake while an agent is working, and warns you when the Mac gets hot.
+**Live AI quota, pace marks, and a thermal-aware Mac awake guard — right in your macOS menu bar.**
+
+![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%E2%80%93M4-333333?style=flat-square)
+![Swift 6](https://img.shields.io/badge/Swift-6.0%2B-F05138?style=flat-square&logo=swift&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
+
+<br />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popover-dark.png">
-  <img src="docs/popover-light.png" width="372" alt="QuotaBar popover with a recommendation, quota bars for three providers, and the Mac awake controls">
+  <img src="docs/popover-light.png" width="372" alt="QuotaBar popover showing a Burn Now recommendation, live quota bars with pace marks, and Soft Awake controls">
 </picture>
 
-*Sample data.*
+*Adapts automatically to Light and Dark Mode. Sample data shown.*
+
+</div>
+
+---
 
 ## What it does
 
-- **Live quota.** 5-hour and weekly percent left, with ticking reset countdowns. Codex banked resets are included.
-- **One recommendation.** It puts expiring resets first, then windows about to close with quota left, then the provider with the healthiest budget.
-- **Pace at a glance.** The mark on each bar is where an even pace would put you. A bar past the mark has room to spare; a bar short of it is being used too fast.
-- **Pace warning.** If you are on course to run out before the reset, it says when, and how much an hour or a day would last.
-- **Soft Awake.** Keeps the Mac and display awake for 1h, 3h, until the next 5h reset, or until you stop it.
-- **Lid-Closed Mode.** Keeps the Mac running with the lid shut, with a visible warning until you turn it off. Asks for your Mac password.
-- **Heat and battery guard.** Shows thermal state, chip and battery temperature, and load. It warns you if the Mac is hot or low on battery while being kept awake.
-- **Quiet by default.** The busiest app, full memory and low disk space only appear when the Mac is warm or running out.
-- **Manual entry.** Any other provider can be tracked by hand or by pasting its usage text.
+- **Live quota.** 5-hour and weekly percent left for Claude Code, Codex, and Antigravity, with ticking reset countdowns and Codex banked resets.
+- **One clear recommendation.** Puts expiring banked resets first, then windows about to close with quota left, then the provider with the healthiest budget.
+- **Pace at a glance.** The tick mark on each bar shows where an even pace would put you. Past the mark means room to spare; short of it means you're burning too fast.
+- **Pace warnings.** When you're on course to run out before a reset, a single line tells you when and what hourly or daily rate will last.
+- **Soft Awake.** Keeps your Mac and display awake for `1h`, `3h`, `Until 5h Reset`, or `Indefinite`.
+- **Lid-Closed Mode.** Keeps your Mac running with the lid shut (`pmset disablesleep`), with an amber `Won't sleep` badge until you turn it back off.
+- **Heat and battery guard.** Live thermal state, chip and battery temperatures, and load. Busiest CPU app, full memory, and low disk space stay hidden until they actually matter.
+- **Manual fallback.** Track any extra provider by hand or by pasting its usage text.
+
+## Inside the popover
+
+<table>
+  <tr>
+    <th align="center">Thermal &amp; Lid-Closed Guard</th>
+    <th align="center">Inline Editor &amp; Quick Paste</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/guard-dark.png">
+        <img src="docs/guard-light.png" width="330" alt="QuotaBar warning state with high chip and battery temperatures, top CPU process, and Lid-Closed Mode active">
+      </picture>
+      <br />
+      <sub>Surfaces heat, battery temp, top CPU hog, and low disk/memory only when your Mac is under load or running low.</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/editor-dark.png">
+        <img src="docs/editor-light.png" width="330" alt="QuotaBar inline provider editor showing quick paste, sliders, pace summary, and banked resets">
+      </picture>
+      <br />
+      <sub>Click any provider to inspect pace details, manage banked resets, or paste usage text when tracking a provider by hand.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Set it up
 
-There is no ready-made download. You build the app on your own Mac with these five steps.
+There is no ready-made download. Build and install it locally on your Mac in five quick steps.
 
 ### 1. Check your Mac
 
-You need an Apple silicon Mac. QuotaBar is built for macOS 15 or later, but has only been tested on macOS 27.
+You need an Apple silicon Mac. QuotaBar is built for macOS 15 or later, and has been tested on macOS 27.
 
 ### 2. Install Apple's Command Line Tools
 
@@ -40,7 +79,7 @@ If it says the tools are already installed, carry on. Full Xcode is not needed.
 
 ### 3. Sign in to the tools you use
 
-QuotaBar reads your quota through each provider's official command line tool. You need at least one, installed and signed in with your own subscription. Run the check for each one you use:
+QuotaBar reads your quota through each provider's official command line tool. You need at least one installed and signed in with your own subscription. Run the check for each one you use:
 
 | Provider | Check | It works if you see |
 |---|---|---|
@@ -70,8 +109,8 @@ To update later, run `git pull` and then `scripts/build-app.sh --install` again.
 
 - **A provider you don't use:** click it, then **Options › Hide Provider**.
 - **More than one Claude login:** each `~/.claude-*` folder appears under **Options › Usage**. Use **Add Provider** to track several.
-- **Reminders:** click the bell and allow notifications. This also turns on the heat and battery alerts.
-- **Logos:** QuotaBar shows the icon of the Claude, ChatGPT or Antigravity app if it is installed on your Mac. Otherwise you see a colored dot, as in the screenshot above.
+- **Notifications:** click the bell in the footer and allow notifications for 5h resets, expiring banked resets, and heat/battery alerts.
+- **Logos:** QuotaBar shows the icon of the Claude, ChatGPT or Antigravity app if it is installed on your Mac. Otherwise you see a colored dot, as in the screenshots above.
 
 ### If a provider says "Not updating"
 
@@ -114,11 +153,11 @@ rm -r /Applications/QuotaBar.app ~/Library/Application\ Support/QuotaBar
 ## Development
 
 ```sh
-swift test                 # parsers, recommendation engine, state changes
+swift test                 # parsers, recommendation engine, pace, state changes
 scripts/build-app.sh       # build and run build/QuotaBar.app
 ```
 
-- `Sources/QuotaBarCore`: models, parsers and the recommendation engine. No UI.
+- `Sources/QuotaBarCore`: models, parsers, pace, and the recommendation engine. No UI.
 - `Sources/QuotaBar`: menu bar item, popover, usage sync, power monitoring, notifications.
 
 Run `build/QuotaBar.app/Contents/MacOS/QuotaBar` with `--render-previews <folder>` to write the popover as PNGs with sample data (add `--no-logos` for screenshots you publish), or with `--open` to open the popover at launch. Set `QUOTABAR_STATE_DIR` to use a separate data folder.
