@@ -12,9 +12,9 @@ struct ProviderRow: View {
     var body: some View {
         if provider.isEnabled {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
                     header
-                    VStack(spacing: 5) {
+                    VStack(spacing: 14) {
                         ForEach(WindowKind.allCases, id: \.self) { kind in
                             if let window = provider[kind] {
                                 MeterLine(store: store, provider: provider, kind: kind, window: window)
@@ -28,7 +28,7 @@ struct ProviderRow: View {
                     }
                 }
                 .padding(.horizontal, Layout.gutter)
-                .padding(.vertical, 12)
+                .padding(.vertical, 16)
                 if isExpanded {
                     ProviderEditor(store: store, sync: sync, provider: provider)
                         .padding(.horizontal, Layout.gutter)
@@ -108,10 +108,41 @@ private struct MeterLine: View {
         let remaining = window.effectiveRemaining(at: store.now)
         let evenPace = isKnown ? window.evenPace(kind, at: store.now) : nil
         let isTooFast = provider.pace(kind, now: store.now)?.isTooFast == true
-        HStack(spacing: 8) {
-            Text(kind == .session ? "5h" : "Week")
-                .foregroundStyle(.secondary)
-                .frame(width: 32, alignment: .leading)
+        VStack(spacing: 7) {
+            HStack(spacing: 8) {
+                Text(kind == .session ? "5h" : "Week")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, alignment: .leading)
+                Text(isKnown ? "\(Int(remaining))%" : "–")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(!isKnown ? AnyShapeStyle(.tertiary)
+                        : remaining <= 10 ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.primary))
+                Spacer(minLength: 12)
+                if window.timeLeft(at: store.now) != nil, let resetsAt = window.resetsAt {
+                    Text(TimeText.clock(resetsAt, now: store.now))
+                        .foregroundStyle(.secondary)
+                        .help("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
+                        .accessibilityLabel("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
+                }
+                Group {
+                    if window.hasReset(at: store.now), provider.source != nil {
+                        Text("Just reset").foregroundStyle(.secondary)
+                    } else if window.hasReset(at: store.now) {
+                        Button("Refresh") {
+                            withAnimation(.drawer) { store.update(provider.id) { $0.refresh(kind, now: $1) } }
+                        }
+                        .buttonStyle(.plain)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(provider.accent.color)
+                        .help("The countdown reached 0:00. Set this window back to 100%.")
+                    } else if let left = window.timeLeft(at: store.now) {
+                        Text(TimeText.countdown(left)).foregroundStyle(.secondary)
+                    } else {
+                        Text("No timer").foregroundStyle(.tertiary)
+                    }
+                }
+                .frame(minWidth: 76, alignment: .trailing)
+            }
             Capsule().fill(.primary.opacity(0.1))
                 .overlay(alignment: .leading) {
                     GeometryReader { proxy in
@@ -131,34 +162,10 @@ private struct MeterLine: View {
                     }
                 }
                 .help(evenPace.map { paceHelp(remaining: remaining, even: $0) } ?? "")
-            Text(isKnown ? "\(Int(remaining))%" : "–")
-                .fontWeight(.semibold)
-                .foregroundStyle(!isKnown ? AnyShapeStyle(.tertiary)
-                    : remaining <= 10 ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.primary))
-                .frame(width: 36, alignment: .trailing)
-            Group {
-                if window.hasReset(at: store.now), provider.source != nil {
-                    Text("Just reset").foregroundStyle(.secondary)
-                } else if window.hasReset(at: store.now) {
-                    Button("Refresh") {
-                        withAnimation(.drawer) { store.update(provider.id) { $0.refresh(kind, now: $1) } }
-                    }
-                    .buttonStyle(.plain)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(provider.accent.color)
-                    .help("The countdown reached 0:00. Set this window back to 100%.")
-                } else if let left = window.timeLeft(at: store.now) {
-                    Text(TimeText.countdown(left)).foregroundStyle(.secondary)
-                } else {
-                    Text("No timer").foregroundStyle(.tertiary)
-                }
-            }
-            .frame(width: 72, alignment: .trailing)
         }
-        .font(.system(size: 11))
+        .font(.system(size: 12))
         .monospacedDigit()
         .lineLimit(1)
-        .frame(height: 15)
         .accessibilityElement(children: .combine)
         .accessibilityHint(evenPace.map { paceHelp(remaining: remaining, even: $0) } ?? "")
     }

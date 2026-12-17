@@ -75,6 +75,18 @@ import Testing
         #expect(TimeText.compact(3 * day) == "3d")
     }
 
+    @Test func clockText() {
+        func clock(_ date: Date, _ locale: String = "en_GB") -> String {
+            TimeText.clock(date, now: now, calendar: calendar, locale: Locale(identifier: locale))
+                .replacingOccurrences(of: "\u{202F}", with: " ")
+        }
+        #expect(clock(date(2026, 12, 17, 14, 2)) == "14:02")
+        #expect(clock(date(2026, 12, 18, 1, 30)) == "Fri 01:30")
+        #expect(clock(date(2026, 12, 20, 9, 12)) == "Sun 09:12")
+        #expect(clock(date(2026, 12, 24, 10, 0)) == "Thu 10:00")
+        #expect(clock(date(2026, 12, 20, 16, 5), "en_US") == "Sun 4:05 PM")
+    }
+
     @Test func powerGuard() {
         let low = Battery(percent: 19, isPluggedIn: false, isCharging: false)
         #expect(PowerGuard.risk(isAwake: false, thermal: .critical, battery: low) == nil)

@@ -18,6 +18,18 @@ public enum TimeText {
         if h > 0 { return m > 0 ? "\(h)h \(m)m" : "\(h)h" }
         return m > 0 ? "\(m)m" : "<1m"
     }
+
+    /// Clock time in the user's 12 or 24-hour style, with the weekday unless it is today: `14:02`, `Sun 09:12`.
+    /// A weekday matching today's means next week.
+    public static func clock(
+        _ date: Date, now: Date, calendar: Calendar = .current, locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let time = date.formatted(style.hour().minute())
+        if calendar.isDate(date, inSameDayAs: now) { return time }
+        style = style.weekday(.abbreviated)
+        return "\(date.formatted(style)) \(time)"
+    }
 }
 
 /// Small anchored scanner over lowercased text, shared by both parsers.

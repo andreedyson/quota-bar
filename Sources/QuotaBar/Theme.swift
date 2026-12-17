@@ -7,7 +7,7 @@ import SwiftUI
 typealias ViewState = SwiftUI.State
 
 enum Layout {
-    static let width: CGFloat = 372
+    static let width: CGFloat = 400
     static let gutter: CGFloat = 16
 }
 

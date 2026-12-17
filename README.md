@@ -24,7 +24,7 @@
 
 ## What it does
 
-- **Live quota.** 5-hour and weekly percent left for Claude Code, Codex, and Antigravity, with ticking reset countdowns and Codex banked resets.
+- **Live quota.** 5-hour and weekly percent left for Claude Code, Codex, and Antigravity, with the exact reset time, a ticking countdown, and Codex banked resets.
 - **One clear recommendation.** Puts expiring banked resets first, then windows about to close with quota left, then the provider with the healthiest budget.
 - **Pace at a glance.** The tick mark on each bar shows where an even pace would put you. Past the mark means room to spare; short of it means you're burning too fast.
 - **Pace warnings.** When you're on course to run out before a reset, a single line tells you when and what hourly or daily rate will last.
