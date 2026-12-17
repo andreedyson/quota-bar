@@ -1,0 +1,103 @@
+import Foundation
+import Observation
+import QuotaBarCore
+
+@MainActor @Observable
+final class AppStore {
+    private(set) var now = Date()
+    private(set) var state: AppState
+    private(set) var saveError: String?
+    var expandedID: UUID?
+
+    @ObservationIgnored var onChange: () -> Void = {}
+    @ObservationIgnored private let file: StateFile?
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    init(file: StateFile?) {
+        self.file = file
+        state = file?.load() ?? .defaults
+    }
+
+    init(preview: AppState) {
+        file = nil
+        state = preview
+    }
+
+    var providers: [Provider] { state.providers }
+    var settings: AppSettings {
+        get { state.settings }
+        set { mutate { $0.settings = newValue } }
+    }
+    var recommendation: Recommendation { BurnEngine.recommend(state.providers, now: now) }
+
+    /// The next 5-hour reset among visible providers, for "Until 5h Reset".
+    var nextSessionReset: Date? {
+        providers.filter(\.isEnabled).compactMap(\.session?.resetsAt).filter { $0 > now }.min()
+    }
+
+    /// What the menu bar counts down to: the recommendation's own deadline, else the next 5h reset.
+    var menuBarDeadline: Date? {
+        let date = recommendation.deadline ?? nextSessionReset
+        return date.flatMap { $0 > now ? $0 : nil }
+    }
+
+    func tick() {
+        now = Date()
+        if state.providers.contains(where: { $0.tickets.contains { ($0.expiresAt ?? .distantFuture) <= now } }) {
+            mutate { state in
+                for index in state.providers.indices { state.providers[index].pruneExpiredTickets(now: now) }
+            }
+        }
+    }
+
+    func update(_ id: UUID, _ body: (inout Provider, Date) -> Void) {
+        now = Date()
+        mutate { state in
+            guard let index = state.providers.firstIndex(where: { $0.id == id }) else { return }
+            body(&state.providers[index], now)
+        }
+    }
+
+    func apply(_ usage: LiveUsage, to id: UUID) {
+        update(id) { $0.apply(usage, now: $1) }
+    }
+
+    func addProvider() {
+        let used = Set(providers.map(\.accent))
+        let accent = ProviderAccent.allCases.first { !used.contains($0) } ?? .graphite
+        let provider = Provider(name: "New Provider", accent: accent, session: QuotaWindow(), weekly: QuotaWindow())
+        mutate { $0.providers.append(provider) }
+        expandedID = provider.id
+    }
+
+    func remove(_ id: UUID) {
+        if expandedID == id { expandedID = nil }
+        mutate { $0.providers.removeAll { $0.id == id } }
+    }
+
+    private func mutate(_ body: (inout AppState) -> Void) {
+        var copy = state
+        body(&copy)
+        guard copy != state else { return }
+        state = copy
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            // Slider drags produce many changes; write once they settle.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+    }
+
+    func flush() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        do {
+            try file?.save(state)
+            saveError = nil
+        } catch {
+            saveError = error.localizedDescription
+        }
+        onChange()
+    }
+}

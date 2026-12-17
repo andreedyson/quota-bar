@@ -1,0 +1,142 @@
+import QuotaBarCore
+import SwiftUI
+
+struct ProviderRow: View {
+    let store: AppStore
+    let sync: UsageSync
+    let provider: Provider
+    @ViewState private var isHovering = false
+
+    private var isExpanded: Bool { store.expandedID == provider.id }
+
+    var body: some View {
+        if provider.isEnabled {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    header
+                    VStack(spacing: 5) {
+                        ForEach(WindowKind.allCases, id: \.self) { kind in
+                            if let window = provider[kind] {
+                                MeterLine(store: store, provider: provider, kind: kind, window: window)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, Layout.gutter)
+                .padding(.vertical, 12)
+                if isExpanded {
+                    ProviderEditor(store: store, sync: sync, provider: provider)
+                        .padding(.horizontal, Layout.gutter)
+                        .padding(.bottom, 14)
+                        .transition(.opacity)
+                }
+            }
+            .clipped()
+        } else {
+            HStack(spacing: 8) {
+                Circle().fill(.quaternary).frame(width: 8, height: 8)
+                Text(provider.name).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                Toggle("Show \(provider.name)", isOn: Binding(
+                    get: { false },
+                    set: { isOn in withAnimation(.drawer) { store.update(provider.id) { p, _ in p.isEnabled = isOn } } }
+                ))
+                .toggleStyle(.switch).controlSize(.mini).labelsHidden()
+            }
+            .padding(.horizontal, Layout.gutter)
+            .frame(height: 34)
+        }
+    }
+
+    private var header: some View {
+        Button {
+            withAnimation(.drawer) { store.expandedID = isExpanded ? nil : provider.id }
+        } label: {
+            HStack(spacing: 8) {
+                Circle().fill(provider.accent.color).frame(width: 8, height: 8)
+                Text(provider.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                if provider.source != nil, sync.status(of: provider.id).error != nil {
+                    Text("Not updating").font(.system(size: 11)).foregroundStyle(Color.warning)
+                }
+                switch BurnEngine.verdict(for: provider, now: store.now) {
+                case .save: Text("Save").font(.system(size: 11)).foregroundStyle(.secondary)
+                case .out: Text("Used up").font(.system(size: 11)).foregroundStyle(Color.danger)
+                case .unknown, .ready: EmptyView()
+                }
+                Spacer(minLength: 8)
+                if !provider.tickets.isEmpty {
+                    Pill(text: ticketText, symbol: "ticket.fill", color: provider.accent.color)
+                        .help("Banked resets")
+                }
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isHovering ? .primary : .tertiary)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+            }
+            .frame(height: 19)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .accessibilityLabel("\(provider.name), \(isExpanded ? "close" : "edit")")
+    }
+
+    private var ticketText: String {
+        let count = "\(provider.tickets.count)"
+        guard let expiry = provider.nextTicket?.expiresAt else { return count }
+        return "\(count) · \(TimeText.compact(expiry.timeIntervalSince(store.now)))"
+    }
+}
+
+private struct MeterLine: View {
+    let store: AppStore
+    let provider: Provider
+    let kind: WindowKind
+    let window: QuotaWindow
+
+    var body: some View {
+        let isKnown = provider.updatedAt != nil
+        let remaining = window.effectiveRemaining(at: store.now)
+        HStack(spacing: 8) {
+            Text(kind == .session ? "5h" : "Week")
+                .foregroundStyle(.secondary)
+                .frame(width: 32, alignment: .leading)
+            Capsule().fill(.primary.opacity(0.1))
+                .overlay(alignment: .leading) {
+                    GeometryReader { proxy in
+                        Capsule().fill(provider.accent.color)
+                            .frame(width: isKnown && remaining > 0 ? max(5, proxy.size.width * remaining / 100) : 0)
+                    }
+                }
+                .frame(height: 5)
+            Text(isKnown ? "\(Int(remaining))%" : "–")
+                .fontWeight(.semibold)
+                .foregroundStyle(!isKnown ? AnyShapeStyle(.tertiary)
+                    : remaining <= 10 ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.primary))
+                .frame(width: 36, alignment: .trailing)
+            Group {
+                if window.hasReset(at: store.now), provider.source != nil {
+                    Text("Just reset").foregroundStyle(.secondary)
+                } else if window.hasReset(at: store.now) {
+                    Button("Refresh") {
+                        withAnimation(.drawer) { store.update(provider.id) { $0.refresh(kind, now: $1) } }
+                    }
+                    .buttonStyle(.plain)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(provider.accent.color)
+                    .help("The countdown reached 0:00. Set this window back to 100%.")
+                } else if let left = window.timeLeft(at: store.now) {
+                    Text(TimeText.countdown(left)).foregroundStyle(.secondary)
+                } else {
+                    Text("No timer").foregroundStyle(.tertiary)
+                }
+            }
+            .frame(width: 72, alignment: .trailing)
+        }
+        .font(.system(size: 11))
+        .monospacedDigit()
+        .lineLimit(1)
+        .frame(height: 15)
+        .accessibilityElement(children: .combine)
+    }
+}
