@@ -13,7 +13,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popover-dark.png">
-  <img src="docs/popover-light.png" width="372" alt="QuotaBar popover showing a Burn Now recommendation, live quota bars with pace marks, and Soft Awake controls">
+  <img src="docs/popover-light.png" width="400" alt="QuotaBar popover showing a Burn Now recommendation, live quota bars with pace marks, and Soft Awake controls">
 </picture>
 
 *Adapts automatically to Light and Dark Mode. Sample data shown.*
