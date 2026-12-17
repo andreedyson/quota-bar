@@ -21,7 +21,11 @@ let package = Package(
             name: "QuotaBar",
             dependencies: ["QuotaBarCore"],
             swiftSettings: [.swiftLanguageMode(.v5)],
-            linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("UserNotifications")]
+            linkerSettings: [
+                .linkedFramework("IOKit"),
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("UserNotifications"),
+            ]
         ),
         .testTarget(
             name: "QuotaBarCoreTests",

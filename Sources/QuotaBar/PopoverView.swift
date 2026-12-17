@@ -110,11 +110,27 @@ private struct FooterBar: View {
     let notifier: Notifier?
     var quit: () -> Void
     @ViewState private var isDenied = false
+    @ViewState private var launchAtLogin = false
+    @ViewState private var loginNeedsApproval = false
+    @ViewState private var loginError: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if isDenied {
                 Text("Allow QuotaBar in System Settings › Notifications first.")
+                    .font(.system(size: 11)).foregroundStyle(Color.warning)
+            }
+            if loginNeedsApproval {
+                HStack(spacing: 6) {
+                    Text("Allow QuotaBar in Login Items to start at login.")
+                        .font(.system(size: 11)).foregroundStyle(Color.warning)
+                    Spacer(minLength: 4)
+                    Button("Open") { LoginItem.openSystemSettings() }
+                        .buttonStyle(ChipButtonStyle())
+                }
+            }
+            if let loginError {
+                Text("Launch at Login failed: \(loginError)")
                     .font(.system(size: 11)).foregroundStyle(Color.warning)
             }
             if let error = store.saveError {
@@ -126,11 +142,23 @@ private struct FooterBar: View {
                     Label("Add Provider", systemImage: "plus")
                 }
                 Spacer()
-                Button { store.settings.showsTimerInMenuBar.toggle() } label: {
-                    Label(store.settings.showsTimerInMenuBar ? "Icon + Timer" : "Icon Only",
-                          systemImage: "menubar.rectangle")
+                Menu {
+                    Toggle("Launch at Login", isOn: Binding(
+                        get: { launchAtLogin },
+                        set: { toggleLaunchAtLogin($0) }
+                    ))
+                    Toggle("Show Timer in Menu Bar", isOn: Binding(
+                        get: { store.settings.showsTimerInMenuBar },
+                        set: { store.settings.showsTimerInMenuBar = $0 }
+                    ))
+                } label: {
+                    Image(systemName: "gearshape").frame(width: 14)
                 }
-                .help("Menu bar display")
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Settings: Launch at Login and menu bar display")
+                .accessibilityLabel("Settings")
                 Button { toggleNotifications() } label: {
                     Image(systemName: store.settings.notificationsEnabled ? "bell.fill" : "bell.slash")
                         .frame(width: 14)
@@ -147,6 +175,17 @@ private struct FooterBar: View {
         .labelStyle(TightLabel())
         .padding(.horizontal, Layout.gutter)
         .padding(.vertical, 10)
+        .onAppear(perform: syncLoginStatus)
+    }
+
+    private func syncLoginStatus() {
+        launchAtLogin = LoginItem.isEnabled
+        loginNeedsApproval = LoginItem.needsApproval
+    }
+
+    private func toggleLaunchAtLogin(_ enable: Bool) {
+        loginError = LoginItem.setEnabled(enable)
+        syncLoginStatus()
     }
 
     private func toggleNotifications() {

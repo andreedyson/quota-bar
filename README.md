@@ -101,7 +101,7 @@ This copies QuotaBar to `/Applications` and starts it. Leave out `--install` to 
 
 ### 5. Open it
 
-Click the gauge icon in the menu bar. Your numbers appear within a few seconds. To start QuotaBar at login, add it in **System Settings › General › Login Items**.
+Click the gauge icon in the menu bar. Your numbers appear within a few seconds. To start QuotaBar automatically when you log in, click the gear icon in the footer and turn on **Launch at Login**.
 
 To update later, run `git pull` and then `scripts/build-app.sh --install` again. Your settings are kept.
 
