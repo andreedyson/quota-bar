@@ -1,93 +1,98 @@
 import QuotaBarCore
 import SwiftUI
 
-struct ProviderRow: View {
+/// Compact, precision-aligned provider section with inline quota bars, reset clock hour, and countdown.
+struct ProviderSection: View {
     let store: AppStore
     let sync: UsageSync
     let provider: Provider
+    var isRecommended: Bool
+    var onEdit: () -> Void
     @ViewState private var isHovering = false
 
-    private var isExpanded: Bool { store.expandedID == provider.id }
-
     var body: some View {
-        if provider.isEnabled {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 12) {
-                    header
-                    VStack(spacing: 14) {
-                        ForEach(WindowKind.allCases, id: \.self) { kind in
-                            if let window = provider[kind] {
-                                MeterLine(store: store, provider: provider, kind: kind, window: window)
-                            }
-                        }
-                    }
-                    if let pace = provider.paceWarning(now: store.now) {
-                        Text(pace.warning(now: store.now))
-                            .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.warning)
-                            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 7) {
+            header
+
+            VStack(spacing: 6) {
+                ForEach(WindowKind.allCases, id: \.self) { kind in
+                    if let window = provider[kind] {
+                        InlineMeterRow(store: store, provider: provider, kind: kind, window: window)
                     }
                 }
-                .padding(.horizontal, Layout.gutter)
-                .padding(.vertical, 16)
-                if isExpanded {
-                    ProviderEditor(store: store, sync: sync, provider: provider)
-                        .padding(.horizontal, Layout.gutter)
-                        .padding(.bottom, 14)
-                        .transition(.opacity)
+            }
+
+            if let pace = provider.paceWarning(now: store.now) {
+                HStack(spacing: 5) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 9))
+                    Text(pace.warning(now: store.now))
+                        .font(.system(size: 10.5))
+                        .monospacedDigit()
+                        .lineLimit(1)
                 }
+                .foregroundStyle(Color.warning)
+                .padding(.top, 1)
             }
-            .clipped()
-        } else {
-            HStack(spacing: 8) {
-                ProviderLogo(provider: provider)
-                Text(provider.name).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                Toggle("Show \(provider.name)", isOn: Binding(
-                    get: { false },
-                    set: { isOn in withAnimation(.drawer) { store.update(provider.id) { p, _ in p.isEnabled = isOn } } }
-                ))
-                .toggleStyle(.switch).controlSize(.mini).labelsHidden()
-            }
-            .padding(.horizontal, Layout.gutter)
-            .frame(height: 34)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(rowTint)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onHover { isHovering = $0 }
+        .onTapGesture(perform: onEdit)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(provider.name), click to edit")
+    }
+
+    private var rowTint: Color {
+        isHovering ? Color.white.opacity(0.055) : .clear
     }
 
     private var header: some View {
-        Button {
-            withAnimation(.drawer) { store.expandedID = isExpanded ? nil : provider.id }
-        } label: {
-            HStack(spacing: 8) {
-                ProviderLogo(provider: provider)
-                Text(provider.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                if provider.source != nil, sync.status(of: provider.id).error != nil {
-                    Text("Not updating").font(.system(size: 11)).foregroundStyle(Color.warning)
-                }
+        HStack(spacing: 7) {
+            ProviderLogo(provider: provider)
+            Text(provider.name)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+
+            if provider.source != nil, sync.status(of: provider.id).error != nil {
+                Text("Not updating")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.warning)
+            } else {
                 switch BurnEngine.verdict(for: provider, now: store.now) {
                 case .save:
-                    // The slow-down line already says it.
                     if provider.paceWarning(now: store.now) == nil {
-                        Text("Save").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("Save")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
                     }
-                case .out: Text("Used up").font(.system(size: 11)).foregroundStyle(Color.danger)
-                case .unknown, .ready: EmptyView()
+                case .out:
+                    Text("Used up")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(Color.danger)
+                case .unknown, .ready:
+                    EmptyView()
                 }
-                Spacer(minLength: 8)
-                if !provider.tickets.isEmpty {
-                    Pill(text: ticketText, symbol: "ticket.fill", color: provider.accent.color)
-                        .help("Banked resets")
-                }
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(isHovering ? .primary : .tertiary)
-                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
             }
-            .frame(height: 20)
-            .contentShape(Rectangle())
+
+            Spacer(minLength: 8)
+
+            if !provider.tickets.isEmpty {
+                Pill(text: ticketText, symbol: "ticket.fill", color: provider.accent.color)
+                    .help("Banked resets")
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(isHovering ? Color.white.opacity(0.75) : Color.white.opacity(0.24))
         }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
-        .accessibilityLabel("\(provider.name), \(isExpanded ? "close" : "edit")")
     }
 
     private var ticketText: String {
@@ -97,7 +102,34 @@ struct ProviderRow: View {
     }
 }
 
-private struct MeterLine: View {
+/// Compact pill for hidden providers so they can be toggled back on cleanly.
+struct HiddenProviderChip: View {
+    let store: AppStore
+    let provider: Provider
+
+    var body: some View {
+        Button {
+            withAnimation(.drawer) {
+                store.update(provider.id) { p, _ in p.isEnabled = true }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(provider.accent.color.opacity(0.65))
+                    .frame(width: 6, height: 6)
+                Text(provider.name)
+                Image(systemName: "plus")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(ChipButtonStyle())
+        .help("Show \(provider.name)")
+    }
+}
+
+/// Single-line HUD meter: [5h/Week] [61%] [===|---- bar ----] [19:00] [58:12]
+private struct InlineMeterRow: View {
     let store: AppStore
     let provider: Provider
     let kind: WindowKind
@@ -108,45 +140,25 @@ private struct MeterLine: View {
         let remaining = window.effectiveRemaining(at: store.now)
         let evenPace = isKnown ? window.evenPace(kind, at: store.now) : nil
         let isTooFast = provider.pace(kind, now: store.now)?.isTooFast == true
-        VStack(spacing: 7) {
-            HStack(spacing: 8) {
-                Text(kind == .session ? "5h" : "Week")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 34, alignment: .leading)
-                Text(isKnown ? "\(Int(remaining))%" : "–")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(!isKnown ? AnyShapeStyle(.tertiary)
-                        : remaining <= 10 ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.primary))
-                Spacer(minLength: 12)
-                if window.timeLeft(at: store.now) != nil, let resetsAt = window.resetsAt {
-                    Text(TimeText.clock(resetsAt, now: store.now))
-                        .foregroundStyle(.secondary)
-                        .help("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
-                        .accessibilityLabel("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
-                }
-                Group {
-                    if window.hasReset(at: store.now), provider.source != nil {
-                        Text("Just reset").foregroundStyle(.secondary)
-                    } else if window.hasReset(at: store.now) {
-                        Button("Refresh") {
-                            withAnimation(.drawer) { store.update(provider.id) { $0.refresh(kind, now: $1) } }
-                        }
-                        .buttonStyle(.plain)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(provider.accent.color)
-                        .help("The countdown reached 0:00. Set this window back to 100%.")
-                    } else if let left = window.timeLeft(at: store.now) {
-                        Text(TimeText.countdown(left)).foregroundStyle(.secondary)
-                    } else {
-                        Text("No timer").foregroundStyle(.tertiary)
-                    }
-                }
-                .frame(minWidth: 76, alignment: .trailing)
-            }
-            Capsule().fill(.primary.opacity(0.1))
+
+        HStack(spacing: 8) {
+            Text(kind == .session ? "5h" : "Week")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(width: 32, alignment: .leading)
+
+            Text(isKnown ? "\(Int(remaining))%" : "–")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(!isKnown ? AnyShapeStyle(.tertiary)
+                    : remaining <= 10 ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.white))
+                .frame(width: 36, alignment: .trailing)
+
+            Capsule()
+                .fill(Color.white.opacity(0.10))
                 .overlay(alignment: .leading) {
                     GeometryReader { proxy in
-                        Capsule().fill(provider.accent.color)
+                        Capsule()
+                            .fill(provider.accent.color)
                             .frame(width: isKnown && remaining > 0 ? max(5, proxy.size.width * remaining / 100) : 0)
                     }
                 }
@@ -154,16 +166,53 @@ private struct MeterLine: View {
                 .overlay {
                     if let evenPace {
                         GeometryReader { proxy in
-                            Capsule().fill(isTooFast ? Color.warning : .primary)
+                            Capsule()
+                                .fill(isTooFast ? Color.warning : Color.white.opacity(0.92))
                                 .frame(width: 2, height: 11)
-                                .position(x: min(proxy.size.width - 1, max(1, proxy.size.width * evenPace / 100)),
-                                          y: proxy.size.height / 2)
+                                .position(
+                                    x: min(proxy.size.width - 1, max(1, proxy.size.width * evenPace / 100)),
+                                    y: proxy.size.height / 2
+                                )
                         }
                     }
                 }
                 .help(evenPace.map { paceHelp(remaining: remaining, even: $0) } ?? "")
+
+            // Reset clock hour (e.g. 19:00, Sun 22:14)
+            Group {
+                if window.timeLeft(at: store.now) != nil, let resetsAt = window.resetsAt {
+                    Text(TimeText.clock(resetsAt, now: store.now))
+                        .foregroundStyle(Color.white.opacity(0.50))
+                        .help("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
+                        .accessibilityLabel("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
+                } else {
+                    Text("")
+                }
+            }
+            .font(.system(size: 11))
+            .frame(width: 60, alignment: .trailing)
+
+            // Countdown or Refresh
+            Group {
+                if window.hasReset(at: store.now), provider.source != nil {
+                    Text("Just reset").foregroundStyle(.secondary)
+                } else if window.hasReset(at: store.now) {
+                    Button("Refresh") {
+                        withAnimation(.drawer) { store.update(provider.id) { $0.refresh(kind, now: $1) } }
+                    }
+                    .buttonStyle(.plain)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(provider.accent.color)
+                    .help("The countdown reached 0:00. Set this window back to 100%.")
+                } else if let left = window.timeLeft(at: store.now) {
+                    Text(TimeText.countdown(left)).foregroundStyle(Color.white.opacity(0.75))
+                } else {
+                    Text("No timer").foregroundStyle(.tertiary)
+                }
+            }
+            .font(.system(size: 11))
+            .frame(width: 68, alignment: .trailing)
         }
-        .font(.system(size: 12))
         .monospacedDigit()
         .lineLimit(1)
         .accessibilityElement(children: .combine)
