@@ -2,7 +2,7 @@
 
 # QuotaBar
 
-**Live AI quota, pace marks, and a thermal-aware Mac awake guard — built for your MacBook notch.**
+Track your remaining Claude Code, Codex, and Antigravity quota and see when each limit resets.
 
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%E2%80%93M4-333333?style=flat-square)
@@ -13,7 +13,7 @@
 
 [Latest release](https://github.com/andreedyson/quota-bar/releases/latest) · [Installation and first launch](#set-it-up)
 
-The screenshots show the notch interface in the source build. The original v1.0.0 release uses the menu bar.
+Version 1.0.0 runs in the menu bar. [Build from source](#build-from-source) for the notch interface shown below.
 
 <br />
 
@@ -23,52 +23,69 @@ The screenshots show the notch interface in the source build. The original v1.0.
 
 <img src="docs/notch-busy.png" width="560" alt="QuotaBar expanded notch showing a Burn Now recommendation, inline quota bars with pace marks, exact reset hours, countdowns, and live Mac health dock">
 
-*Blends into the MacBook Air / Pro notch (with a centered top-edge fallback on external displays). Sample data shown.*
+*The screenshots use sample data. On external displays, QuotaBar appears at the top center of the screen.*
 
 </div>
 
 ---
 
-## What it does
+## Read your quota
 
-- **Built for the notch.** Sits flush around the MacBook camera notch with live quota `%` on the left wing and reset countdown + awake status on the right. Hover or click to expand smoothly; click outside or press `Esc` to tuck it back.
-- **Live quota.** 5-hour and weekly percent left for Claude Code, Codex, and Antigravity, with inline progress bars, the exact reset time, a ticking countdown, and Codex banked resets.
-- **One clear recommendation.** Puts expiring banked resets first, then windows about to close with quota left, then the provider with the healthiest budget.
-- **Pace at a glance.** The tick mark on each bar shows where an even pace would put you. Past the mark means room to spare; short of it means you're burning too fast.
-- **Pace warnings.** When you're on course to run out before a reset, a single line tells you when and what hourly or daily rate will last.
-- **Soft Awake.** Keeps your Mac and display awake for `1h`, `3h`, `Until 5h Reset`, or `Indefinite`, with a one-click toggle right in the bottom health dock.
-- **Lid-Closed Mode.** Keeps your Mac running with the lid shut (`pmset disablesleep`), with an amber `Won't sleep` badge until you turn it back off.
-- **Heat and battery guard.** Live thermal state, chip and battery temperatures, and load. Busiest CPU app, full memory, and low disk space stay hidden until they actually matter.
-- **Manual fallback.** Track any extra provider by hand or by pasting its usage text.
+The left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it.
 
-## Inside the notch
+Each bar shows the percentage left. The tick marks how much you would have left at an even pace. If the bar falls short of the tick, QuotaBar estimates when you'll run out and how much you can use per hour or day until the reset. It averages usage since the window opened, so a warning after an early burst can disappear later.
+
+QuotaBar recommends using expiring banked resets first. Next, it checks for unused quota about to reset. Otherwise, it recommends the provider with the most room to spare.
+
+### Track usage manually
+
+Click a provider to enter or paste usage. QuotaBar reads `39% used` as 61% left and `39%` as 39% left. Review the result before you apply it.
+
+Codex reports banked resets. For Claude Code, add them by hand. Antigravity shows only the Gemini group and omits the separate Claude and GPT group.
+
+## Keep your Mac awake
+
+Soft Awake keeps the Mac and its display awake while the lid is open. Choose one hour, three hours, the next five-hour reset, or no time limit.
+
+Lid-Closed Mode keeps the Mac running with the lid shut. The amber `Won't sleep` badge stays visible while it's on.
+
+> [!WARNING]
+> Turn off Lid-Closed Mode before putting your Mac in a bag. It can overheat. Quitting or uninstalling QuotaBar leaves this setting on. To restore sleep in Terminal, run `sudo pmset -a disablesleep 0`.
+
+Guard shows the thermal state, chip and battery temperatures, and system load. It flags high processor use, memory pressure, and low disk space. QuotaBar reads temperatures through an undocumented Apple interface. If a macOS update removes it, Guard still shows the thermal state.
 
 <table>
   <tr>
-    <th align="center">Thermal &amp; Lid-Closed Guard</th>
-    <th align="center">Inline Editor &amp; Quick Paste</th>
+    <th align="center">Guard</th>
+    <th align="center">Provider settings</th>
   </tr>
   <tr>
     <td align="center" valign="top">
       <img src="docs/notch-warning.png" width="380" alt="QuotaBar Guard tab warning state with high chip and battery temperatures, top CPU process, and Lid-Closed Mode active">
       <br />
-      <sub>Switch to the <strong>Guard</strong> tab to manage Soft Awake presets, Lid-Closed Mode, and safeguard auto-off. Surfaces heat, battery temp, top CPU hog, and low disk/memory when they matter.</sub>
+      <sub>Open Guard to choose when QuotaBar should turn off Soft Awake.</sub>
     </td>
     <td align="center" valign="top">
       <img src="docs/notch-editing.png" width="380" alt="QuotaBar inline provider editor showing quick paste, sliders, pace summary, and banked resets">
       <br />
-      <sub>Click any provider to inspect pace details, manage banked resets, or paste usage text when tracking a provider by hand.</sub>
+      <sub>Click a provider to check your pace, edit banked resets, or paste usage.</sub>
     </td>
   </tr>
 </table>
 
 ## Set it up
 
-Use an Apple silicon Mac running macOS 15 or later. Choose one installation method.
+QuotaBar requires an Apple silicon Mac with macOS 15 or later.
 
 ### Homebrew
 
-With [Homebrew](https://brew.sh) installed, run `brew install --cask andreedyson/tap/quotabar`, then open QuotaBar from Applications. Quit the app before updating with `brew upgrade --cask quotabar`.
+If you use [Homebrew](https://brew.sh), run this command in Terminal.
+
+```sh
+brew install --cask andreedyson/tap/quotabar
+```
+
+Open QuotaBar from Applications. To update, quit QuotaBar and run `brew upgrade --cask quotabar`.
 
 ### Direct download
 
@@ -90,10 +107,13 @@ To update a source install, run `git pull --ff-only` and repeat `scripts/build-a
 
 ## First launch
 
-1. **If macOS blocks opening**, check that you downloaded the official release. QuotaBar is ad-hoc signed and has no Apple notarization. If you trust the build, open **System Settings → Privacy & Security → Open Anyway** after attempting to launch. Leave system-wide protections enabled.
-2. **Look at the top of the screen.** There is no Dock icon. Click the menu bar item in v1.0.0. In the notch build, hover over or click the wings at the top center, including on external displays.
-3. **Connect a provider.** For automatic updates, install and sign in to at least one supported command-line tool, then check it in Terminal below. You can also enter usage manually. No administrator access is needed to track quota.
-4. **Choose optional permissions.** Allow notifications if you want alerts. Only Lid-Closed Mode requests an administrator password to change sleep behavior. Leave it off for normal quota tracking.
+QuotaBar has no Dock icon. In v1.0.0, click the menu bar icon. In the source build, hover over the notch or click it.
+
+If macOS blocks the app, check that the download came from the official release page. QuotaBar uses an ad hoc signature and lacks Apple notarization. If you trust the download, open System Settings, select **Privacy & Security**, and click **Open Anyway**. Keep system protections enabled.
+
+### Connect a provider
+
+For automatic quota updates, install the provider's command-line tool and sign in. Run the corresponding command in Terminal to check your login. You can also enter usage by hand. Tracking quota requires no administrator access.
 
 | Provider | Check | It works if you see |
 |---|---|---|
@@ -105,51 +125,41 @@ If `agy` is not found, try `~/.gemini/bin/agy usage`.
 
 ### Notch controls
 
-Use the gear in the top-right wing to enable **Launch at Login**.
+Click the gear on the right to turn on **Launch at Login**. Click the bell and allow notifications for five-hour resets, expiring banked resets, heat, and battery alerts.
 
-- **A provider you don't use:** click it, then **Options › Hide Provider**.
-- **More than one Claude login:** each `~/.claude-*` folder appears under **Options › Usage**. Use the `+` button in the top-right wing to track several.
-- **Notifications:** click the bell in the top-right wing and allow notifications for 5h resets, expiring banked resets, and heat/battery alerts.
-- **Logos:** QuotaBar shows the icon of the Claude, ChatGPT or Antigravity app if it is installed on your Mac. Otherwise you see a colored dot, as in the screenshots above.
+To hide a provider, click it, open **Options**, and choose **Hide Provider**. To track several Claude accounts, click `+`. Open **Usage** under **Options** to see each `~/.claude-*` folder.
+
+QuotaBar uses the icons of installed Claude, ChatGPT, and Antigravity apps. A colored dot means QuotaBar couldn't find the app icon.
 
 ### If a provider says "Not updating"
 
-Click it to see why. QuotaBar looks for the tools in `~/.local/bin`, `~/.gemini/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. If yours is elsewhere, link it into one of them, for example:
+Click the provider to see the error. QuotaBar looks for tools in `~/.local/bin`, `~/.gemini/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`. If the tool works in Terminal but lives elsewhere, create a link in one of those folders. For Codex, run:
 
 ```sh
-ln -s "$(which codex)" ~/.local/bin/codex
+mkdir -p ~/.local/bin
+ln -s "$(command -v codex)" ~/.local/bin/codex
 ```
 
 ## Privacy and safety
 
-- **No credentials.** QuotaBar never reads, stores or asks for tokens. It runs the official tools, which use your existing sign-in.
-- **No network code, analytics or accounts.** Only the official tools go online, to their own services.
-- **No quota used.** It only asks for usage, every 5 minutes, or every minute while the notch is open.
-- **Local data.** Everything it saves is in `~/Library/Application Support/QuotaBar/state.json`.
-- **Admin password.** Only Lid-Closed Mode needs it. macOS shows the prompt, and the only command it runs is `pmset -a disablesleep 1` or `0`.
+QuotaBar asks the provider tools for usage every five minutes, or every minute while the notch is open. These checks don't spend quota. The tools use your existing login and contact their own services. QuotaBar makes no network requests, collects no analytics, and never asks for, reads, or stores your tokens.
 
-> [!WARNING]
-> With Lid-Closed Mode on, your Mac will not sleep in a bag and can overheat. The setting stays on after QuotaBar quits. To undo it from Terminal: `sudo pmset -a disablesleep 0`.
+QuotaBar saves your settings and usage in `~/Library/Application Support/QuotaBar/state.json`.
 
-QuotaBar is an unofficial project, not affiliated with or endorsed by Anthropic, OpenAI or Google. It is meant for checking your own accounts. Providers can change their terms or commands at any time, so check their current rules if you are unsure.
+Only Lid-Closed Mode asks for administrator access. macOS prompts you for a password to run `pmset -a disablesleep 1` when you enable it and `pmset -a disablesleep 0` when you disable it.
 
-## Good to know
-
-- **Percentages mean quota left.** Pasting `39% used` stores 61%. A bare `39%` is read as 39% left. You see what was understood before applying it.
-- **Pace is an average** since the window started, so a short burst early on can trigger a warning that fades later.
-- **Temperatures use an undocumented Apple interface.** A macOS update could remove them. QuotaBar then hides the numbers and keeps the thermal state.
-- **Antigravity** shows the Gemini model group, not the separate Claude and GPT group.
-- **Claude Code does not report banked resets,** so add those yourself.
-- **Soft Awake does not work with the lid closed.** Use Lid-Closed Mode for that.
+QuotaBar is an independent project. Anthropic, OpenAI, and Google have no affiliation with it and do not endorse it. Use it for your own accounts and check each provider's current terms.
 
 ## Uninstall
 
-Turn off **Lid-Closed Mode** in Guard first. This setting survives removal. If you already removed QuotaBar while it was on, run `sudo pmset -a disablesleep 0` to restore sleep. Disable **Launch at Login** if enabled, then quit QuotaBar.
+In Guard, turn off **Lid-Closed Mode**. If you already removed QuotaBar with this setting on, run `sudo pmset -a disablesleep 0` to restore sleep.
 
-- **Homebrew** — run `brew uninstall --cask quotabar`.
-- **ZIP or source** — move QuotaBar from Applications to the Trash.
+Disable **Launch at Login** if you enabled it, then quit QuotaBar.
 
-Both methods keep your settings. To permanently forget them, use Finder → Go → Go to Folder and move `~/Library/Application Support/QuotaBar` to the Trash. For Homebrew, use `brew uninstall --cask --zap quotabar` instead of the regular uninstall if you also want to remove preferences and data.
+- If you installed with Homebrew, run `brew uninstall --cask quotabar`.
+- If you downloaded the ZIP or built from source, move QuotaBar from Applications to the Trash.
+
+Both methods keep your settings. To delete them, choose **Go to Folder** from Finder's **Go** menu and move `~/Library/Application Support/QuotaBar` to the Trash. Homebrew users can remove the app, preferences, and data in one step with `brew uninstall --cask --zap quotabar`.
 
 ## Development
 
@@ -158,20 +168,32 @@ swift test                 # parsers, recommendation engine, pace, state changes
 scripts/build-app.sh       # build and run build/QuotaBar.app
 ```
 
-- `Sources/QuotaBarCore`: models, parsers, pace, and the recommendation engine. No UI.
-- `Sources/QuotaBar`: MacBook notch window controller, SwiftUI notch views, usage sync, power monitoring, notifications.
+The models, parsers, pace calculations, and recommendations live in `Sources/QuotaBarCore`. The SwiftUI views, notch window, usage updates, power monitoring, and notifications live in `Sources/QuotaBar`.
 
-Run `build/QuotaBar.app/Contents/MacOS/QuotaBar` with `--render-previews <folder>` to write the notch states as PNGs with sample data (add `--no-logos` for screenshots you publish), or with `--open` to open the notch at launch. Set `QUOTABAR_STATE_DIR` to use a separate data folder.
+To save sample screenshots without provider logos, run:
 
-Use `@ViewState` instead of `@State`. The macOS 27 SDK makes `@State` a macro that needs full Xcode; see `Theme.swift`.
+```sh
+build/QuotaBar.app/Contents/MacOS/QuotaBar --render-previews build/previews --no-logos
+```
 
-## Releasing
+Omit `--no-logos` to include icons. Use `--open` on a normal launch to expand the notch. Set `QUOTABAR_STATE_DIR` to keep test data in a separate folder.
 
-Add the repository Actions secret `HOMEBREW_TAP_TOKEN` with **Contents read and write** scoped to `andreedyson/homebrew-tap`. Set the version in `scripts/build-app.sh`. Run **Test and release** manually on the branch to verify without publishing. After checks pass, push the matching tag (for example, `v1.1.0`) on the reviewed commit.
+Use `@ViewState` for compatibility with Apple's Command Line Tools. The macOS 27 SDK implements `@State` as a macro that requires full Xcode. See `Theme.swift`.
 
-The workflow tests on Apple silicon, packages the app, checks a Homebrew upgrade from v1.0.0 and a fresh install, then publishes the ZIP and SHA-256 checksum and updates the tap. If the tap push fails after publication, use the published checksum to update the tap without replacing the release. After the first automated release, switch the download badge to `https://github.com/andreedyson/quota-bar/releases/latest/download/QuotaBar-macos-arm64.zip`.
+## Publish a release
 
-Before announcing a release, use a fresh Mac account to download the ZIP in Safari, open it from Applications, check the security prompt and first-launch instructions, confirm a signed-in provider refreshes, then quit and remove the app. The automated launch check runs the executable directly and does not exercise Finder or Gatekeeper.
+1. Add `HOMEBREW_TAP_TOKEN` to the repository's GitHub Actions secrets. Grant the token read and write access to **Contents** only for `andreedyson/homebrew-tap`.
+2. Set the version in `scripts/build-app.sh`.
+3. Run **Test and release** manually on the branch. This tests the app on Apple silicon, builds the ZIP, and checks both a fresh Homebrew install and an upgrade from v1.0.0.
+4. Once the checks pass, tag the reviewed commit with the matching version, such as `v1.1.0`. Push the tag to publish the ZIP and SHA-256 checksum and update the Homebrew tap.
+
+If the tap update fails after publication, update the tap with the published checksum. Keep the original release files.
+
+After the first automated release, point the download badge at `https://github.com/andreedyson/quota-bar/releases/latest/download/QuotaBar-macos-arm64.zip` and remove the version number from the badge.
+
+### Check the download before announcing it
+
+The automated test starts the executable directly. To check Finder and Gatekeeper, sign in to a fresh Mac account and download the ZIP in Safari. Follow the first-launch instructions and check the security prompt. Confirm that QuotaBar refreshes usage for a signed-in provider. Then quit and uninstall the app.
 
 ## License
 
