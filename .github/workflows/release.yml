@@ -1,0 +1,61 @@
+name: Test and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift test
+      - run: scripts/package.sh "$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+      - run: scripts/test-install.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: build/QuotaBar-macos-arm64.zip*
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: build
+      - uses: actions/checkout@v4
+        with:
+          repository: andreedyson/homebrew-tap
+          path: tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - run: |
+          (cd build && shasum -a 256 -c QuotaBar-macos-arm64.zip.sha256)
+          scripts/cask.sh "${GITHUB_REF_NAME#v}" > tap/Casks/quotabar.rb
+          ruby -c tap/Casks/quotabar.rb
+          gh release create "$GITHUB_REF_NAME" build/QuotaBar-macos-arm64.zip* --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - working-directory: tap
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Casks/quotabar.rb
+          git commit -m "Update QuotaBar to $GITHUB_REF_NAME"
+          git push

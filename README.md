@@ -9,6 +9,12 @@
 ![Swift 6](https://img.shields.io/badge/Swift-6.0%2B-F05138?style=flat-square&logo=swift&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
+[![Download QuotaBar v1.0.0 for Apple silicon](https://img.shields.io/badge/Download_v1.0.0-macOS_ARM64_ZIP-167347?style=for-the-badge)](https://github.com/andreedyson/quota-bar/releases/download/v1.0.0/QuotaBar-v1.0.0-macos-arm64.zip)
+
+[Latest release](https://github.com/andreedyson/quota-bar/releases/latest) · [Installation and first launch](#set-it-up)
+
+The screenshots show the notch interface in the source build. The original v1.0.0 release uses the menu bar.
+
 <br />
 
 <img src="docs/notch-closed.png" width="420" alt="QuotaBar collapsed around the MacBook notch showing a live remaining quota ring on the left and reset countdown with awake dot on the right">
@@ -58,48 +64,19 @@
 
 ## Set it up
 
-### Install via Homebrew (recommended)
+Use an Apple silicon Mac running macOS 15 or later. Choose one installation method.
 
-```sh
-brew install --cask andreedyson/tap/quotabar
-```
+### Homebrew
 
-> **Unsigned open-source build:** If macOS Gatekeeper blocks launch, run `xattr -dr com.apple.quarantine /Applications/QuotaBar.app` (or install with `brew install --cask --no-quarantine andreedyson/tap/quotabar`).
+With [Homebrew](https://brew.sh) installed, run `brew install --cask andreedyson/tap/quotabar`, then open QuotaBar from Applications. Quit the app before updating with `brew upgrade --cask quotabar`.
 
-To update later, run `brew upgrade --cask quotabar`. Your settings are kept.
+### Direct download
 
----
+Open the [latest release](https://github.com/andreedyson/quota-bar/releases/latest) and download the macOS arm64 ZIP under **Assets**. Skip the source archives. Unzip it, drag **QuotaBar.app** to Applications, and open it there. To update, quit and replace the app. Your settings stay in your Library.
 
-### Or build from source
+### Build from source
 
-Build and install locally on your Mac in five quick steps:
-
-### 1. Check your Mac
-
-You need an Apple silicon Mac. QuotaBar is built for macOS 15 or later, and has been tested on macOS 27.
-
-### 2. Install Apple's Command Line Tools
-
-```sh
-xcode-select --install
-swift --version    # needs 6.0 or later
-```
-
-If it says the tools are already installed, carry on. Full Xcode is not needed.
-
-### 3. Sign in to the tools you use
-
-QuotaBar reads your quota through each provider's official command line tool. You need at least one installed and signed in with your own subscription. Run the check for each one you use:
-
-| Provider | Check | It works if you see |
-|---|---|---|
-| Claude Code | `claude -p "/usage"` | `Current session: …% used` |
-| Codex | `codex login status` | `Logged in using ChatGPT` |
-| Antigravity | `agy usage` | `Weekly Limit Remaining` |
-
-If `agy` is not found, try `~/.gemini/bin/agy usage`.
-
-### 4. Build and install
+Install Apple's Command Line Tools with `xcode-select --install` and check that `swift --version` reports Swift 6 or later.
 
 ```sh
 git clone https://github.com/andreedyson/quota-bar.git
@@ -109,13 +86,26 @@ scripts/build-app.sh --install
 
 This copies QuotaBar to `/Applications` and starts it. Leave out `--install` to only build and run `build/QuotaBar.app`.
 
-### 5. Open it
+To update a source install, run `git pull --ff-only` and repeat `scripts/build-app.sh --install`.
 
-Hover over or click the QuotaBar wings around your MacBook notch. Your numbers appear within a few seconds. To start QuotaBar automatically when you log in, click the gear icon in the top-right notch wing and turn on **Launch at Login**.
+## First launch
 
-To update later, run `git pull` and then `scripts/build-app.sh --install` again. Your settings are kept.
+1. **If macOS blocks opening**, check that you downloaded the official release. QuotaBar is ad-hoc signed and has no Apple notarization. If you trust the build, open **System Settings → Privacy & Security → Open Anyway** after attempting to launch. Leave system-wide protections enabled.
+2. **Look at the top of the screen.** There is no Dock icon. Click the menu bar item in v1.0.0. In the notch build, hover over or click the wings at the top center, including on external displays.
+3. **Connect a provider.** For automatic updates, install and sign in to at least one supported command-line tool, then check it in Terminal below. You can also enter usage manually. No administrator access is needed to track quota.
+4. **Choose optional permissions.** Allow notifications if you want alerts. Only Lid-Closed Mode requests an administrator password to change sleep behavior. Leave it off for normal quota tracking.
 
-### After the first launch
+| Provider | Check | It works if you see |
+|---|---|---|
+| Claude Code | `claude -p "/usage"` | `Current session: …% used` |
+| Codex | `codex login status` | `Logged in using ChatGPT` |
+| Antigravity | `agy usage` | `Weekly Limit Remaining` |
+
+If `agy` is not found, try `~/.gemini/bin/agy usage`.
+
+### Notch controls
+
+Use the gear in the top-right wing to enable **Launch at Login**.
 
 - **A provider you don't use:** click it, then **Options › Hide Provider**.
 - **More than one Claude login:** each `~/.claude-*` folder appears under **Options › Usage**. Use the `+` button in the top-right wing to track several.
@@ -154,11 +144,12 @@ QuotaBar is an unofficial project, not affiliated with or endorsed by Anthropic,
 
 ## Uninstall
 
-Turn off Lid-Closed Mode, quit QuotaBar, then:
+Turn off **Lid-Closed Mode** in Guard first. This setting survives removal. If you already removed QuotaBar while it was on, run `sudo pmset -a disablesleep 0` to restore sleep. Disable **Launch at Login** if enabled, then quit QuotaBar.
 
-```sh
-rm -r /Applications/QuotaBar.app ~/Library/Application\ Support/QuotaBar
-```
+- **Homebrew** — run `brew uninstall --cask quotabar`.
+- **ZIP or source** — move QuotaBar from Applications to the Trash.
+
+Both methods keep your settings. To permanently forget them, use Finder → Go → Go to Folder and move `~/Library/Application Support/QuotaBar` to the Trash. For Homebrew, use `brew uninstall --cask --zap quotabar` instead of the regular uninstall if you also want to remove preferences and data.
 
 ## Development
 
@@ -173,6 +164,14 @@ scripts/build-app.sh       # build and run build/QuotaBar.app
 Run `build/QuotaBar.app/Contents/MacOS/QuotaBar` with `--render-previews <folder>` to write the notch states as PNGs with sample data (add `--no-logos` for screenshots you publish), or with `--open` to open the notch at launch. Set `QUOTABAR_STATE_DIR` to use a separate data folder.
 
 Use `@ViewState` instead of `@State`. The macOS 27 SDK makes `@State` a macro that needs full Xcode; see `Theme.swift`.
+
+## Releasing
+
+Add the repository Actions secret `HOMEBREW_TAP_TOKEN` with **Contents read and write** scoped to `andreedyson/homebrew-tap`. Set the version in `scripts/build-app.sh`. Run **Test and release** manually on the branch to verify without publishing. After checks pass, push the matching tag (for example, `v1.1.0`) on the reviewed commit.
+
+The workflow tests on Apple silicon, packages the app, checks a Homebrew upgrade from v1.0.0 and a fresh install, then publishes the ZIP and SHA-256 checksum and updates the tap. If the tap push fails after publication, use the published checksum to update the tap without replacing the release. After the first automated release, switch the download badge to `https://github.com/andreedyson/quota-bar/releases/latest/download/QuotaBar-macos-arm64.zip`.
+
+Before announcing a release, use a fresh Mac account to download the ZIP in Safari, open it from Applications, check the security prompt and first-launch instructions, confirm a signed-in provider refreshes, then quit and remove the app. The automated launch check runs the executable directly and does not exercise Finder or Gatekeeper.
 
 ## License
 
