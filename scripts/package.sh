@@ -5,7 +5,7 @@ scripts/build-app.sh --no-launch
 app=build/QuotaBar.app
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 [[ "${1:-v$version}" == "v$version" ]] || { echo "Expected tag v$version" >&2; exit 1; }
-lipo -verify_arch arm64 "$app/Contents/MacOS/QuotaBar"
+lipo "$app/Contents/MacOS/QuotaBar" -verify_arch arm64
 zip=build/QuotaBar-macos-arm64.zip
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
