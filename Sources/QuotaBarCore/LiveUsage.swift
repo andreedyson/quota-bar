@@ -25,11 +25,16 @@ public struct LiveUsage: Equatable, Sendable {
     public var weekly: QuotaWindow?
     /// Expiry dates of banked resets. Nil when the tool does not report them.
     public var ticketExpiries: [Date?]?
+    /// Email of the login these numbers belong to. Nil when the tool does not report it.
+    public var account: String?
 
-    public init(session: QuotaWindow? = nil, weekly: QuotaWindow? = nil, ticketExpiries: [Date?]? = nil) {
+    public init(
+        session: QuotaWindow? = nil, weekly: QuotaWindow? = nil, ticketExpiries: [Date?]? = nil, account: String? = nil
+    ) {
         self.session = session
         self.weekly = weekly
         self.ticketExpiries = ticketExpiries
+        self.account = account
     }
 }
 
@@ -97,6 +102,11 @@ public enum LiveUsageParser {
                 ?? Array(repeating: nil, count: credits.availableCount ?? 0)
         }
         return usage
+    }
+
+    /// The signed-in email from the log of an `agy` run. Its JSON output does not include it.
+    public static func antigravityAccount(log: String) -> String? {
+        log.matches(of: #/applyAuthResult: email=([^\s,]+@[^\s,]+)/#).last.map { String($0.1) }
     }
 
     /// Output of `agy usage --json`. Uses the Gemini group, which the Neon models draw from.

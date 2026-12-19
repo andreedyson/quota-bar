@@ -107,4 +107,24 @@ import Testing
         #expect(file.load().providers.count == 3)
         #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).contains { $0.hasPrefix("state.unreadable") })
     }
+
+    @Test func stateFromOlderVersionKeepsItsSettings() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = StateFile(directory: dir)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let old = #"{"providers":[],"settings":{"showsTimerInMenuBar":false,"notificationsEnabled":true,"autoDisablesSoftAwake":true}}"#
+        try Data(old.utf8).write(to: file.url)
+
+        var state = file.load()
+        #expect(state.providers.isEmpty)
+        #expect(!state.settings.showsTimerInMenuBar)
+        #expect(state.settings.notificationsEnabled)
+        #expect(state.settings.autoDisablesSoftAwake)
+        #expect(state.settings.blursAccountEmail)
+
+        state.settings.blursAccountEmail = false
+        try file.save(state)
+        #expect(file.load() == state)
+    }
 }

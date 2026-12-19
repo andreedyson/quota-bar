@@ -69,6 +69,15 @@ import Testing
         #expect(usage.session?.remaining == 0)
     }
 
+    @Test func antigravityAccountComesFromTheLog() {
+        let log = """
+        W1219 08:48:23.264086 98 cache.go:303] You are not logged into Antigravity.
+        I1219 08:48:23.358294 1 server_oauth.go:385] applyAuthResult: email=ada.l+x@example.com, authMethod=consumer, quotaProject=
+        """
+        #expect(LiveUsageParser.antigravityAccount(log: log) == "ada.l+x@example.com")
+        #expect(LiveUsageParser.antigravityAccount(log: "applyAuthResult: email=, authMethod=consumer") == nil)
+    }
+
     @Test func applyKeepsKnownTicketsAndManualOnes() {
         var p = provider("A", session: (5, hour), tickets: [day, 2 * day])
         let kept = p.tickets[0].id

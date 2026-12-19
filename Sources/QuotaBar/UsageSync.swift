@@ -10,6 +10,8 @@ final class UsageSync {
         var isRunning = false
         var lastAttempt = Date.distantPast
         var error: LiveUsageError?
+        /// Login behind the last reading. Kept in memory only, never written to the state file.
+        var account: String?
     }
 
     private var statuses: [UUID: Status] = [:]
@@ -17,6 +19,7 @@ final class UsageSync {
     var isBusy: Bool { statuses.values.contains(where: \.isRunning) }
     func status(of id: UUID) -> Status { statuses[id] ?? Status() }
     func reset(_ id: UUID) { statuses[id] = nil }
+    func setPreview(account: String, for id: UUID) { statuses[id, default: Status()].account = account }
 
     func tick(store: AppStore, isVisible: Bool) {
         for provider in store.providers where provider.isEnabled && provider.source != nil {
@@ -41,6 +44,7 @@ final class UsageSync {
             switch result {
             case .success(let usage):
                 statuses[id]?.error = nil
+                statuses[id]?.account = usage.account
                 store.apply(usage, to: id)
             case .failure(let error):
                 statuses[id]?.error = error
@@ -84,7 +88,13 @@ final class UsageSync {
                     return (try? JSONDecoder().decode(Message.self, from: Data($0.utf8)))?.id == 2
                 }))
             case .antigravity:
-                return .success(try LiveUsageParser.antigravity(try await output("agy", ["usage", "--json"])))
+                // Only the log names the account, so this run gets its own log and deletes it afterwards.
+                let log = FileManager.default.temporaryDirectory.appendingPathComponent("quotabar-agy-\(UUID().uuidString).log")
+                defer { try? FileManager.default.removeItem(at: log) }
+                let data = try await output("agy", ["--log-file", log.path, "usage", "--json"])
+                var usage = try LiveUsageParser.antigravity(data)
+                usage.account = (try? String(contentsOf: log, encoding: .utf8)).flatMap(LiveUsageParser.antigravityAccount)
+                return .success(usage)
             }
         } catch {
             return .failure(error as? LiveUsageError ?? .failed)

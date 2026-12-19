@@ -41,7 +41,7 @@ QuotaBar recommends using expiring banked resets first. Next, it checks for unus
 
 Click a provider to enter or paste usage. QuotaBar reads `39% used` as 61% left and `39%` as 39% left. Review the result before you apply it.
 
-Codex reports banked resets. For Claude Code, add them by hand. Antigravity shows only the Gemini group and omits the separate Claude and GPT group.
+Codex reports banked resets. For Claude Code, add them by hand. Antigravity shows only the Gemini group and omits the separate Claude and GPT group. Its row also shows the email `agy` is signed in to, which can differ from the account used in other apps. The email is blurred until you click it. Click again to hide it, or turn off **Blur Account Email** in the gear menu to always show it.
 
 ## Keep your Mac awake
 
@@ -142,7 +142,7 @@ ln -s "$(command -v codex)" ~/.local/bin/codex
 
 ## Privacy and safety
 
-QuotaBar asks the provider tools for usage every five minutes, or every minute while the notch is open. These checks don't spend quota. The tools use your existing login and contact their own services. QuotaBar makes no network requests, collects no analytics, and never asks for, reads, or stores your tokens.
+QuotaBar asks the provider tools for usage every five minutes, or every minute while the notch is open. These checks don't spend quota. The tools use your existing login and contact their own services. QuotaBar makes no network requests, collects no analytics, and never asks for, reads, or stores your tokens. The Antigravity email comes from the log of that usage check; QuotaBar deletes the log right away and keeps the email only in memory.
 
 QuotaBar saves your settings and usage in `~/Library/Application Support/QuotaBar/state.json`.
 

@@ -96,8 +96,21 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var showsTimerInMenuBar = true
     public var notificationsEnabled = false
     public var autoDisablesSoftAwake = false
+    public var blursAccountEmail = true
 
     public init() {}
+
+    /// Missing keys fall back to defaults, so state files from older versions still load.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func flag(_ key: CodingKeys, _ fallback: Bool) throws -> Bool {
+            try values.decodeIfPresent(Bool.self, forKey: key) ?? fallback
+        }
+        showsTimerInMenuBar = try flag(.showsTimerInMenuBar, showsTimerInMenuBar)
+        notificationsEnabled = try flag(.notificationsEnabled, notificationsEnabled)
+        autoDisablesSoftAwake = try flag(.autoDisablesSoftAwake, autoDisablesSoftAwake)
+        blursAccountEmail = try flag(.blursAccountEmail, blursAccountEmail)
+    }
 }
 
 public struct AppState: Codable, Equatable, Sendable {

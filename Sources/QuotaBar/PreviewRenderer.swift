@@ -21,6 +21,7 @@ enum PreviewRenderer {
         let now = Date(), hour = 3600.0, day = 86400.0
         let store = AppStore(preview: .defaults)
         let monitor = MacMonitor()
+        let sync = UsageSync()
         let controller = NotchController(geometry: .preview)
 
         store.update(store.providers[0].id) { p, _ in if scene == .editing { p.source = nil } }
@@ -40,6 +41,8 @@ enum PreviewRenderer {
             p.weekly = QuotaWindow(remaining: 83, resetsAt: now + 5 * day)
             p.updatedAt = now
         }
+
+        sync.setPreview(account: "you@example.com", for: store.providers[2].id)
 
         monitor.setPreview(
             thermal: scene == .warning ? .serious : .nominal,
@@ -70,7 +73,7 @@ enum PreviewRenderer {
                 .fill(Color.white.opacity(0.10))
                 .frame(height: NotchGeometry.preview.hardwareNotchHeight)
             NotchRootView(
-                store: store, monitor: monitor, sync: UsageSync(), notifier: nil,
+                store: store, monitor: monitor, sync: sync, notifier: nil,
                 controller: controller, quit: {}
             )
         }

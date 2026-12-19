@@ -82,7 +82,12 @@ struct ProviderSection: View {
                 }
             }
 
-            Spacer(minLength: 8)
+            if provider.source != nil, let account = sync.status(of: provider.id).account {
+                AccountEmail(email: account, blursByDefault: store.settings.blursAccountEmail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Spacer(minLength: 8)
+            }
 
             if !provider.tickets.isEmpty {
                 Pill(text: ticketText, symbol: "ticket.fill", color: provider.accent.color)
@@ -99,6 +104,54 @@ struct ProviderSection: View {
         let count = "\(provider.tickets.count)"
         guard let expiry = provider.nextTicket?.expiresAt else { return count }
         return "\(count) · \(TimeText.compact(expiry.timeIntervalSince(store.now)))"
+    }
+}
+
+/// The signed-in email. While blurred, a click shows it until the next click or until the notch closes.
+private struct AccountEmail: View {
+    let email: String
+    let blursByDefault: Bool
+    @ViewState private var isRevealed = false
+
+    var body: some View {
+        if blursByDefault {
+            Button { isRevealed.toggle() } label: {
+                Group {
+                    if isRevealed { text } else { text.hidden().overlay { blurred } }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // The tooltip and VoiceOver must not give away what the blur hides.
+            .help(isRevealed ? "Signed in as \(email). Click to hide." : "Click to show the account email")
+            .accessibilityLabel(isRevealed ? "Signed in as \(email)" : "Account email hidden")
+            .accessibilityHint(isRevealed ? "Hides the email" : "Shows the email")
+        } else {
+            text
+                .help("Signed in as \(email)")
+                .accessibilityLabel("Signed in as \(email)")
+                .onAppear { isRevealed = false }
+        }
+    }
+
+    /// Blurs the pixels themselves. `.blur` is a layer filter that some snapshot paths skip, exposing the email.
+    private var blurred: some View {
+        Canvas { context, size in
+            context.addFilter(.blur(radius: 6))
+            context.draw(
+                Text(email).font(.system(size: 10.5)).foregroundStyle(Color.white.opacity(0.75)),
+                in: CGRect(origin: CGPoint(x: 12, y: 12), size: CGSize(width: size.width - 24, height: size.height - 24)))
+        }
+        .padding(-12)
+        .allowsHitTesting(false)
+    }
+
+    private var text: some View {
+        Text(email)
+            .font(.system(size: 10.5))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
     }
 }
 

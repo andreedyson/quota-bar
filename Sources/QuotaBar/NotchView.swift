@@ -247,6 +247,10 @@ struct NotchRootView: View {
                         get: { store.settings.showsTimerInMenuBar },
                         set: { store.settings.showsTimerInMenuBar = $0 }
                     ))
+                    Toggle("Blur Account Email", isOn: Binding(
+                        get: { store.settings.blursAccountEmail },
+                        set: { store.settings.blursAccountEmail = $0 }
+                    ))
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 11.5, weight: .medium))
@@ -257,7 +261,7 @@ struct NotchRootView: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("Settings: Launch at Login and notch display")
+                .help("Settings: Launch at Login, notch display and email privacy")
                 .accessibilityLabel("Settings")
 
                 Button(action: quit) {
