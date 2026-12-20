@@ -31,7 +31,7 @@ Version 1.0.0 runs in the menu bar. [Build from source](#build-from-source) for 
 
 ## Read your quota
 
-The left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it.
+The left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. The collapsed notch hugs the camera cutout tightly to leave room for your app menus and menu bar icons; turn off **Show Timer in Notch** in the gear menu for even more space. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it.
 
 Each bar shows the percentage left. The tick marks how much you would have left at an even pace. If the bar falls short of the tick, QuotaBar estimates when you'll run out and how much you can use per hour or day until the reset. It averages usage since the window opened, so a warning after an early burst can disappear later.
 
@@ -125,7 +125,7 @@ If `agy` is not found, try `~/.gemini/bin/agy usage`.
 
 ### Notch controls
 
-Click the gear on the right to turn on **Launch at Login**. Click the bell and allow notifications for five-hour resets, expiring banked resets, heat, and battery alerts.
+Click the gear on the right to turn on **Launch at Login**, toggle **Show Timer in Notch** for a narrower collapsed notch, or toggle **Blur Account Email**. Click the bell and allow notifications for five-hour resets, expiring banked resets, heat, and battery alerts.
 
 To hide a provider, click it, open **Options**, and choose **Hide Provider**. To track several Claude accounts, click `+`. Open **Usage** under **Options** to see each `~/.claude-*` folder.
 

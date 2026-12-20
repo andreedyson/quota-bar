@@ -62,8 +62,8 @@ struct NotchGeometry: Equatable {
     }
 
     func closedFrame(width: CGFloat, height: CGFloat) -> CGRect {
-        let paddedWidth = width + 32
-        let paddedHeight = height + 14
+        let paddedWidth = width + 4
+        let paddedHeight = height + 2
         return CGRect(
             x: round(screenFrame.midX - paddedWidth / 2),
             y: round(screenFrame.maxY - paddedHeight),
@@ -181,7 +181,7 @@ final class NotchController {
     @ObservationIgnored private var globalClickMonitor: Any?
     @ObservationIgnored private var localKeyMonitor: Any?
     @ObservationIgnored private var screenObserver: NSObjectProtocol?
-    @ObservationIgnored private var lastClosedWidth: CGFloat = 330
+    @ObservationIgnored private var lastClosedWidth: CGFloat = 290
 
     init(geometry: NotchGeometry? = nil) {
         self.geometry = geometry ?? .current()

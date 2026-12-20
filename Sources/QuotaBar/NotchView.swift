@@ -14,13 +14,13 @@ struct NotchRootView: View {
     @ViewState private var loginNeedsApproval = false
     @ViewState private var loginError: String?
 
-    private var topEarRadius: CGFloat { controller.isExpanded ? 16 : 9 }
-    private var bottomRadius: CGFloat { controller.isExpanded ? 24 : 13 }
+    private var topEarRadius: CGFloat { controller.isExpanded ? 16 : 6 }
+    private var bottomRadius: CGFloat { controller.isExpanded ? 24 : 10 }
 
     /// Symmetrical wing width around the physical camera notch when collapsed.
+    /// Kept tight so app menus (left) and menu bar icons (right) remain accessible.
     private var closedWingWidth: CGFloat {
-        let base: CGFloat = store.settings.showsTimerInMenuBar || monitor.isAwake || monitor.risk != nil ? 74 : 52
-        return base + (controller.isHoveringClosed ? 6 : 0)
+        store.settings.showsTimerInMenuBar && store.menuBarDeadline != nil ? 56 : 46
     }
 
     private var closedTotalWidth: CGFloat {
@@ -117,53 +117,60 @@ struct NotchRootView: View {
         let remaining = recommendedRemainingPercent
 
         return HStack(spacing: 0) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 if let remaining, let provider = recommendedProvider {
-                    MicroRing(progress: remaining / 100, color: provider.accent.color, size: 13, lineWidth: 2.1)
+                    MicroRing(progress: remaining / 100, color: provider.accent.color, size: 12, lineWidth: 2)
                     Text("\(Int(remaining))%")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 } else {
                     Image(systemName: symbol(pick.kind))
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(activeAccent)
                     Text(pick.kind == .wait ? "Wait" : "Quota")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(1)
                 }
             }
+            .padding(.leading, 5)
+            .padding(.trailing, 4)
             .frame(width: closedWingWidth, alignment: .trailing)
-            .padding(.trailing, 8)
 
             Color.clear
                 .frame(width: controller.geometry.hardwareNotchWidth)
 
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 if store.settings.showsTimerInMenuBar,
                    let deadline = store.menuBarDeadline {
                     Text(TimeText.compact(deadline.timeIntervalSince(store.now)))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 10.5, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.9))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 } else if !monitor.isAwake && monitor.risk == nil {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 8.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(controller.isHoveringClosed ? 0.75 : 0.35))
                 }
                 if monitor.risk != nil {
                     Circle()
                         .fill(Color.danger)
-                        .frame(width: 6.5, height: 6.5)
+                        .frame(width: 6, height: 6)
                 } else if monitor.isAwake {
                     let dotColor: Color = monitor.isSleepDisabled ? .warning : .awake
                     Circle()
                         .fill(dotColor)
-                        .frame(width: 6.5, height: 6.5)
+                        .frame(width: 6, height: 6)
                 }
             }
+            .padding(.leading, 4)
+            .padding(.trailing, 5)
             .frame(width: closedWingWidth, alignment: .leading)
-            .padding(.leading, 8)
         }
         .padding(.horizontal, topEarRadius)
         .frame(height: max(32, controller.geometry.hardwareNotchHeight))
