@@ -28,7 +28,7 @@ final class AppStore {
         get { state.settings }
         set { mutate { $0.settings = newValue } }
     }
-    var recommendation: Recommendation { BurnEngine.recommend(state.providers, now: now) }
+    var recommendation: Recommendation { BurnEngine.recommend(state.providers, pinnedID: state.pinnedID, now: now) }
 
     /// The next 5-hour reset among visible providers, for "Until 5h Reset".
     var nextSessionReset: Date? {
@@ -72,7 +72,15 @@ final class AppStore {
 
     func remove(_ id: UUID) {
         if expandedID == id { expandedID = nil }
-        mutate { $0.providers.removeAll { $0.id == id } }
+        mutate {
+            $0.providers.removeAll { $0.id == id }
+            if $0.pinnedID == id { $0.pinnedID = nil }
+        }
+    }
+
+    /// Only one provider is pinned at a time; pinning another replaces it.
+    func togglePin(_ id: UUID) {
+        mutate { $0.pinnedID = $0.pinnedID == id ? nil : id }
     }
 
     private func mutate(_ body: (inout AppState) -> Void) {

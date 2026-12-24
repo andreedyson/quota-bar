@@ -77,6 +77,34 @@ import Testing
         #expect(BurnEngine.recommend([a], now: now).kind == .useHealthy)
     }
 
+    @Test func pinBeatsTheAutomaticPick() {
+        let a = provider("A", session: (78, 3.5 * hour), weekly: (31, 5.8 * day))
+        let b = provider("B", session: (90, 3 * hour), weekly: (90, 3 * day))
+        #expect(BurnEngine.recommend([a, b], now: now).providerID == b.id)
+        let pick = BurnEngine.recommend([a, b], pinnedID: a.id, now: now)
+        #expect(pick.providerID == a.id)
+        #expect(pick.isPinned)
+        #expect(pick.sentence == "Using A")
+        #expect(AppState(providers: [b, a], pinnedID: a.id).visibleProviders.map(\.id) == [a.id, b.id])
+    }
+
+    @Test func usedUpPinStaysAndHiddenPinIsSkipped() {
+        var a = provider("A", session: (0, 80 * 60), weekly: (50, 3 * day))
+        let b = provider("B", session: (90, 3 * hour), weekly: (90, 3 * day))
+        let pick = BurnEngine.recommend([a, b], pinnedID: a.id, now: now)
+        #expect(pick.kind == .wait)
+        #expect(pick.providerID == a.id)
+        #expect(pick.badge == "Back in 1h 20m")
+        a.isEnabled = false
+        #expect(BurnEngine.recommend([a, b], pinnedID: a.id, now: now).providerID == b.id)
+    }
+
+    @Test func stateWithoutAPinStillLoads() throws {
+        let old = try JSONEncoder().encode(AppState.defaults)
+        #expect(!String(decoding: old, as: UTF8.self).contains("pinnedID"))
+        #expect(try JSONDecoder().decode(AppState.self, from: old).pinnedID == nil)
+    }
+
     @Test func ignoresDisabledAndUntouched() {
         var off = provider("Off", session: (90, 10 * 60))
         off.isEnabled = false

@@ -14,7 +14,7 @@ enum PreviewRenderer {
     }
 
     private enum Scene: String, CaseIterable {
-        case closed, busy, editing, macGuard, warning
+        case closed, busy, pinned, editing, macGuard, warning
     }
 
     private static func draw(_ scene: Scene, to url: URL) {
@@ -57,10 +57,11 @@ enum PreviewRenderer {
 
         controller.isExpanded = (scene != .closed)
         controller.activeTab = (scene == .macGuard || scene == .warning) ? .macGuard : .quotas
+        if scene == .pinned { store.togglePin(store.providers[1].id) }
         if scene == .editing { store.expandedID = store.providers[0].id }
 
         let canvasWidth: CGFloat = scene == .closed ? 480 : 620
-        let canvasHeight: CGFloat = scene == .closed ? 110 : (scene == .editing ? 490 : (scene == .busy ? 430 : 340))
+        let canvasHeight: CGFloat = scene == .closed ? 110 : (scene == .editing ? 490 : (scene == .busy || scene == .pinned ? 430 : 340))
 
         let previewBackdrop = ZStack(alignment: .top) {
             // Subtle desktop wallpaper + translucent menu bar strip so the concave notch ears are visible.

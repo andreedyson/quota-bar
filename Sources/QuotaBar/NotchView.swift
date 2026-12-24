@@ -178,6 +178,11 @@ struct NotchRootView: View {
 
     private var recommendedRemainingPercent: Double? {
         guard let provider = recommendedProvider, provider.updatedAt != nil else { return nil }
+        // With the week used up, a full 5-hour window is not usable quota.
+        if let weekly = provider.weekly?.effectiveRemaining(at: store.now),
+           BurnEngine.verdict(for: provider, now: store.now) == .out {
+            return min(weekly, provider.session?.effectiveRemaining(at: store.now) ?? 100)
+        }
         if let session = provider.session {
             return session.effectiveRemaining(at: store.now)
         }
@@ -329,7 +334,7 @@ struct NotchRootView: View {
             NotchBurnBanner(store: store, sync: sync)
             Hairline()
 
-            let enabled = store.providers.filter(\.isEnabled)
+            let enabled = store.state.visibleProviders
             let hidden = store.providers.filter { !$0.isEnabled }
 
             if enabled.isEmpty {
@@ -511,7 +516,7 @@ private struct NotchBurnBanner: View {
         let color = pick.kind == .wait || pick.kind == .setUp ? Color.white.opacity(0.6) : provider?.accent.color ?? .white.opacity(0.6)
 
         HStack(spacing: 9) {
-            Image(systemName: symbol(pick.kind))
+            Image(systemName: pick.isPinned ? "pin.fill" : symbol(pick.kind))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: 18)

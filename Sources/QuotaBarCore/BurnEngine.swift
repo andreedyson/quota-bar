@@ -21,6 +21,8 @@ public struct Recommendation: Equatable, Sendable {
     /// The moment the recommendation is about. Drives the menu bar timer.
     public var deadline: Date?
     public var score: Double
+    /// The user pinned this provider, so it was not compared with the others.
+    public var isPinned = false
 }
 
 public enum Verdict: Equatable, Sendable {
@@ -61,7 +63,11 @@ public enum BurnEngine {
             .sorted { $0.score > $1.score }
     }
 
-    public static func recommend(_ providers: [Provider], now: Date) -> Recommendation {
+    /// A pinned provider always wins, even when used up. A hidden or untouched one is skipped.
+    public static func recommend(_ providers: [Provider], pinnedID: UUID? = nil, now: Date) -> Recommendation {
+        if let pinned = providers.first(where: { $0.id == pinnedID && $0.isEnabled && $0.updatedAt != nil }) {
+            return pinnedOption(for: pinned, now: now)
+        }
         if let best = rank(providers, now: now).first { return best }
         let known = providers.filter { $0.isEnabled && $0.updatedAt != nil }
         guard !known.isEmpty else {
@@ -77,6 +83,20 @@ public enum BurnEngine {
         return Recommendation(
             kind: .wait, providerID: provider.id, sentence: "Take a break, \(provider.name) is back first",
             badge: TimeText.compact(date.timeIntervalSince(now)), deadline: date, score: 0)
+    }
+
+    private static func pinnedOption(for provider: Provider, now: Date) -> Recommendation {
+        guard var pick = option(for: provider, now: now) else {
+            let back = backAt(provider, now: now)
+            return Recommendation(
+                kind: .wait, providerID: provider.id, sentence: "\(provider.name) is used up",
+                badge: back.map { "Back in \(TimeText.compact($0.timeIntervalSince(now)))" } ?? "No timer",
+                deadline: back, score: 0, isPinned: true)
+        }
+        // "Most room" and "all you have" compare providers, which a pin does not.
+        if pick.kind == .useHealthy { pick.sentence = "Using \(provider.name)" }
+        pick.isPinned = true
+        return pick
     }
 
     private static func option(for provider: Provider, now: Date) -> Recommendation? {

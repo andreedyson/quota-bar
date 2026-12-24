@@ -37,6 +37,8 @@ Each bar shows the percentage left. The tick marks how much you would have left 
 
 QuotaBar recommends using expiring banked resets first. Next, it checks for unused quota about to reset. Otherwise, it recommends the provider with the most room to spare.
 
+To follow one provider instead, click the pin on its row. It moves to the top of the list, and the banner and collapsed notch track it even after it runs out. Click the pin again to return to automatic picks.
+
 ### Track usage manually
 
 Click a provider to enter or paste usage. QuotaBar reads `39% used` as 61% left and `39%` as 39% left. Review the result before you apply it.

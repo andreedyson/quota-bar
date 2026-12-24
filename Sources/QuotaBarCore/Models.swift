@@ -116,10 +116,19 @@ public struct AppSettings: Codable, Equatable, Sendable {
 public struct AppState: Codable, Equatable, Sendable {
     public var providers: [Provider]
     public var settings: AppSettings
+    /// The provider the user chose to follow instead of the automatic pick.
+    public var pinnedID: UUID?
 
-    public init(providers: [Provider], settings: AppSettings = AppSettings()) {
+    public init(providers: [Provider], settings: AppSettings = AppSettings(), pinnedID: UUID? = nil) {
         self.providers = providers
         self.settings = settings
+        self.pinnedID = pinnedID
+    }
+
+    /// Visible providers in list order, with the pinned one first.
+    public var visibleProviders: [Provider] {
+        let enabled = providers.filter(\.isEnabled)
+        return enabled.filter { $0.id == pinnedID } + enabled.filter { $0.id != pinnedID }
     }
 
     public static var defaults: AppState {

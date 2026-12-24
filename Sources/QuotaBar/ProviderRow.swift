@@ -94,10 +94,28 @@ struct ProviderSection: View {
                     .help("Banked resets")
             }
 
+            pinButton
+
             Image(systemName: "chevron.right")
                 .font(.system(size: 9.5, weight: .semibold))
                 .foregroundStyle(isHovering ? Color.white.opacity(0.75) : Color.white.opacity(0.24))
         }
+    }
+
+    private var pinButton: some View {
+        let isPinned = store.state.pinnedID == provider.id
+        return Button {
+            withAnimation(.drawer) { store.togglePin(provider.id) }
+        } label: {
+            Image(systemName: isPinned ? "pin.fill" : "pin")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(isPinned ? provider.accent.color : Color.white.opacity(isHovering ? 0.75 : 0.24))
+                .frame(width: 22, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(isPinned ? "Unpin and go back to the automatic pick" : "Pin to the top and the notch")
+        .accessibilityLabel(isPinned ? "Unpin \(provider.name)" : "Pin \(provider.name)")
     }
 
     private var ticketText: String {
