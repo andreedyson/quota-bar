@@ -57,11 +57,16 @@ enum PreviewRenderer {
 
         controller.isExpanded = (scene != .closed)
         controller.activeTab = (scene == .macGuard || scene == .warning) ? .macGuard : .quotas
-        if scene == .pinned { store.togglePin(store.providers[1].id) }
+        if scene == .pinned {
+            store.togglePin(store.providers[1].id)
+            store.update(store.providers[2].id) { p, now in p.weekly = QuotaWindow(remaining: 1, resetsAt: now + 2 * day) }
+            store.addProvider()
+            store.expandedID = nil
+        }
         if scene == .editing { store.expandedID = store.providers[0].id }
 
         let canvasWidth: CGFloat = scene == .closed ? 480 : 620
-        let canvasHeight: CGFloat = scene == .closed ? 110 : (scene == .editing ? 490 : (scene == .busy || scene == .pinned ? 430 : 340))
+        let canvasHeight: CGFloat = scene == .closed ? 110 : (scene == .editing ? 600 : (scene == .pinned ? 520 : (scene == .busy ? 460 : 340)))
 
         let previewBackdrop = ZStack(alignment: .top) {
             // Subtle desktop wallpaper + translucent menu bar strip so the concave notch ears are visible.

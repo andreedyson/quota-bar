@@ -129,7 +129,7 @@ If `agy` is not found, try `~/.gemini/bin/agy usage`.
 
 Click the gear on the right to turn on **Launch at Login**, toggle **Show Timer in Notch** for a narrower collapsed notch, or toggle **Blur Account Email**. Click the bell and allow notifications for five-hour resets, expiring banked resets, heat, and battery alerts.
 
-To hide a provider, click it, open **Options**, and choose **Hide Provider**. To track several Claude accounts, click `+`. Open **Usage** under **Options** to see each `~/.claude-*` folder.
+To hide a provider, click it, open **Options**, and choose **Hide Provider**. To delete it, click the trash icon at the top. To track several Claude accounts, click `+`. Click it and open **Usage from** to see each `~/.claude-*` folder.
 
 QuotaBar uses the icons of installed Claude, ChatGPT, and Antigravity apps. A colored dot means QuotaBar couldn't find the app icon.
 

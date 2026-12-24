@@ -14,10 +14,19 @@ struct ProviderSection: View {
         VStack(alignment: .leading, spacing: 7) {
             header
 
-            VStack(spacing: 6) {
-                ForEach(WindowKind.allCases, id: \.self) { kind in
-                    if let window = provider[kind] {
-                        InlineMeterRow(store: store, provider: provider, kind: kind, window: window)
+            if provider.updatedAt == nil {
+                Text(emptyText)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(WindowKind.allCases, id: \.self) { kind in
+                        if let window = provider[kind] {
+                            let isBlocked = kind == .session && BurnEngine.isWeekUsedUp(provider, now: store.now)
+                            InlineMeterRow(store: store, provider: provider, kind: kind, window: window)
+                                .opacity(isBlocked ? 0.4 : 1)
+                                .help(isBlocked ? "Not usable until the weekly limit resets" : "")
+                        }
                     }
                 }
             }
@@ -27,7 +36,7 @@ struct ProviderSection: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 9))
                     Text(pace.warning(now: store.now))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 11.5))
                         .monospacedDigit()
                         .lineLimit(1)
                 }
@@ -36,7 +45,7 @@ struct ProviderSection: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(rowTint)
@@ -50,16 +59,27 @@ struct ProviderSection: View {
     }
 
     private var rowTint: Color {
-        isHovering ? Color.white.opacity(0.055) : .clear
+        isHovering ? .notchSurfaceHover : isRecommended ? .notchSurface : .clear
+    }
+
+    private var emptyText: String {
+        if provider.source == nil { return "No usage yet. Click to set it up." }
+        return sync.status(of: provider.id).error == nil ? "Checking usage…" : "No usage yet. Click to see why."
+    }
+
+    private var usedUpText: String {
+        guard let back = BurnEngine.backAt(provider, now: store.now) else { return "Used up" }
+        return "Used up until \(TimeText.clock(back, now: store.now))"
     }
 
     private var header: some View {
         HStack(spacing: 7) {
             ProviderLogo(provider: provider)
             Text(provider.name)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .layoutPriority(1)
 
             if provider.source != nil, sync.status(of: provider.id).error != nil {
                 Text("Not updating")
@@ -74,8 +94,10 @@ struct ProviderSection: View {
                             .foregroundStyle(.secondary)
                     }
                 case .out:
-                    Text("Used up")
-                        .font(.system(size: 10.5, weight: .medium))
+                    Text(usedUpText)
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
+                        .fixedSize()
                         .foregroundStyle(Color.danger)
                 case .unknown, .ready:
                     EmptyView()
@@ -199,7 +221,7 @@ struct HiddenProviderChip: View {
     }
 }
 
-/// Single-line HUD meter: [5h/Week] [61%] [===|---- bar ----] [19:00] [58:12]
+/// One line that reads as a sentence: 5-hour, 61% left, bar, resets in 58m, 19:00
 private struct InlineMeterRow: View {
     let store: AppStore
     let provider: Provider
@@ -207,38 +229,42 @@ private struct InlineMeterRow: View {
     let window: QuotaWindow
 
     var body: some View {
-        let isKnown = provider.updatedAt != nil
         let remaining = window.effectiveRemaining(at: store.now)
-        let evenPace = isKnown ? window.evenPace(kind, at: store.now) : nil
+        let isLow = remaining <= 10
+        let evenPace = window.evenPace(kind, at: store.now)
         let isTooFast = provider.pace(kind, now: store.now)?.isTooFast == true
 
         HStack(spacing: 8) {
-            Text(kind == .session ? "5h" : "Week")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .frame(width: 32, alignment: .leading)
+            Text(kind == .session ? "5-hour" : "Week")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Color.white.opacity(0.65))
+                .frame(width: 40, alignment: .leading)
 
-            Text(isKnown ? "\(Int(remaining))%" : "–")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(!isKnown ? AnyShapeStyle(.tertiary)
-                    : remaining <= 10 ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.white))
-                .frame(width: 36, alignment: .trailing)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text("\(Int(remaining))%")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(isLow ? Color.danger : .white)
+                Text("left")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.white.opacity(0.55))
+            }
+            .frame(width: 60, alignment: .trailing)
 
             Capsule()
                 .fill(Color.white.opacity(0.10))
                 .overlay(alignment: .leading) {
                     GeometryReader { proxy in
                         Capsule()
-                            .fill(provider.accent.color)
-                            .frame(width: isKnown && remaining > 0 ? max(5, proxy.size.width * remaining / 100) : 0)
+                            .fill(isLow ? Color.danger : provider.accent.color)
+                            .frame(width: remaining > 0 ? max(5, proxy.size.width * remaining / 100) : 0)
                     }
                 }
-                .frame(height: 5)
+                .frame(height: 6)
                 .overlay {
                     if let evenPace {
                         GeometryReader { proxy in
                             Capsule()
-                                .fill(isTooFast ? Color.warning : Color.white.opacity(0.92))
+                                .fill(isTooFast ? Color.warning : Color.white.opacity(0.6))
                                 .frame(width: 2, height: 11)
                                 .position(
                                     x: min(proxy.size.width - 1, max(1, proxy.size.width * evenPace / 100)),
@@ -249,45 +275,39 @@ private struct InlineMeterRow: View {
                 }
                 .help(evenPace.map { paceHelp(remaining: remaining, even: $0) } ?? "")
 
-            // Reset clock hour (e.g. 19:00, Sun 22:14)
-            Group {
-                if window.timeLeft(at: store.now) != nil, let resetsAt = window.resetsAt {
-                    Text(TimeText.clock(resetsAt, now: store.now))
-                        .foregroundStyle(Color.white.opacity(0.50))
-                        .help("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
-                        .accessibilityLabel("Resets \(resetsAt.formatted(date: .complete, time: .shortened))")
-                } else {
-                    Text("")
-                }
-            }
-            .font(.system(size: 11))
-            .frame(width: 60, alignment: .trailing)
+            resetText
+                .font(.system(size: 11.5))
+                .frame(width: 98, alignment: .leading)
 
-            // Countdown or Refresh
-            Group {
-                if window.hasReset(at: store.now), provider.source != nil {
-                    Text("Just reset").foregroundStyle(.secondary)
-                } else if window.hasReset(at: store.now) {
-                    Button("Refresh") {
-                        withAnimation(.drawer) { store.update(provider.id) { $0.refresh(kind, now: $1) } }
-                    }
-                    .buttonStyle(.plain)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(provider.accent.color)
-                    .help("The countdown reached 0:00. Set this window back to 100%.")
-                } else if let left = window.timeLeft(at: store.now) {
-                    Text(TimeText.countdown(left)).foregroundStyle(Color.white.opacity(0.75))
-                } else {
-                    Text("No timer").foregroundStyle(.tertiary)
-                }
-            }
-            .font(.system(size: 11))
-            .frame(width: 68, alignment: .trailing)
+            Text(window.timeLeft(at: store.now) == nil ? "" : window.resetsAt.map { TimeText.clock($0, now: store.now) } ?? "")
+                .font(.system(size: 11))
+                .foregroundStyle(Color.white.opacity(0.55))
+                .frame(width: 60, alignment: .trailing)
         }
         .monospacedDigit()
         .lineLimit(1)
         .accessibilityElement(children: .combine)
         .accessibilityHint(evenPace.map { paceHelp(remaining: remaining, even: $0) } ?? "")
+    }
+
+    @ViewBuilder private var resetText: some View {
+        if window.hasReset(at: store.now), provider.source != nil {
+            Text("Just reset").foregroundStyle(.secondary)
+        } else if window.hasReset(at: store.now) {
+            Button("Refresh") {
+                withAnimation(.drawer) { store.update(provider.id) { $0.refresh(kind, now: $1) } }
+            }
+            .buttonStyle(.plain)
+            .fontWeight(.semibold)
+            .foregroundStyle(provider.accent.color)
+            .help("The countdown reached 0:00. Set this window back to 100%.")
+        } else if let left = window.timeLeft(at: store.now), let resetsAt = window.resetsAt {
+            Text("resets in \(TimeText.compact(left))")
+                .foregroundStyle(Color.white.opacity(0.8))
+                .help("Resets \(resetsAt.formatted(date: .complete, time: .shortened)), in \(TimeText.countdown(left))")
+        } else {
+            Text("No reset time").foregroundStyle(Color.white.opacity(0.5))
+        }
     }
 
     private func paceHelp(remaining: Double, even: Double) -> String {

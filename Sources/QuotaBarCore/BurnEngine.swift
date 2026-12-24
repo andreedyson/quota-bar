@@ -55,6 +55,11 @@ public enum BurnEngine {
         return .ready
     }
 
+    /// The week is used up, so whatever the 5-hour window shows cannot be spent.
+    public static func isWeekUsedUp(_ provider: Provider, now: Date) -> Bool {
+        (provider.weekly?.effectiveRemaining(at: now) ?? 100) <= emptyThreshold
+    }
+
     /// Every actionable option, most urgent first.
     public static func rank(_ providers: [Provider], now: Date) -> [Recommendation] {
         providers
@@ -144,13 +149,13 @@ public enum BurnEngine {
         let surplus = weeklySurplus(provider, now: now) ?? 0
         return Recommendation(
             kind: .useHealthy, providerID: provider.id,
-            sentence: isSaving ? "Go easy, \(provider.name) is all you have" : "Use \(provider.name), it has the most room",
-            badge: "\(Int(room))% left", deadline: provider.session?.timeLeft(at: now) != nil ? provider.session?.resetsAt : nil,
+            sentence: isSaving ? "Go easy on \(provider.name)" : "Use \(provider.name), it has the most room",
+            badge: "\(Int(room))% left\(weekly == nil ? "" : " this week")", deadline: provider.session?.timeLeft(at: now) != nil ? provider.session?.resetsAt : nil,
             score: (isSaving ? 100 : 1000) + room / 2 + surplus)
     }
 
     /// When a used-up provider becomes usable again.
-    private static func backAt(_ provider: Provider, now: Date) -> Date? {
+    public static func backAt(_ provider: Provider, now: Date) -> Date? {
         if let weekly = provider.weekly, weekly.effectiveRemaining(at: now) <= emptyThreshold {
             return weekly.timeLeft(at: now) == nil ? nil : weekly.resetsAt
         }

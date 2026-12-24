@@ -375,7 +375,7 @@ struct NotchRootView: View {
                 if enabled.count > 4 {
                     ScrollView { list }
                         .scrollIndicators(.never)
-                        .frame(maxHeight: 300)
+                        .frame(maxHeight: 380)
                 } else {
                     list
                 }
@@ -418,13 +418,8 @@ struct NotchRootView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer()
-                if let source = provider.source {
-                    Pill(text: "Live · \(source.label)", color: provider.accent.color)
-                } else {
-                    Text("Manual")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
+                DeleteProviderButton(store: store, provider: provider)
+                    .id(provider.id)
             }
 
             Hairline()
@@ -435,7 +430,7 @@ struct NotchRootView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.never)
-            .frame(maxHeight: 375)
+            .frame(maxHeight: 440)
         }
     }
 
@@ -523,7 +518,7 @@ private struct NotchBurnBanner: View {
 
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(isChecking ? "Checking your usage…" : pick.sentence)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 if let saving {

@@ -9,9 +9,12 @@ struct ProviderEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            identity
+            Hairline()
             if let source = provider.source {
                 LiveStatus(store: store, sync: sync, provider: provider, source: source)
             } else {
+                sectionTitle("Usage left")
                 PasteField(store: store, provider: provider)
                 ForEach(WindowKind.allCases, id: \.self) { kind in
                     if let window = provider[kind] {
@@ -21,9 +24,13 @@ struct ProviderEditor: View {
                 actions
             }
             paceSummary
+            Hairline()
             tickets
-            identity
         }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
     }
 
     private func update(_ body: @escaping (inout Provider, Date) -> Void) {
@@ -35,7 +42,7 @@ struct ProviderEditor: View {
             if provider.session != nil {
                 Button("Start 5h Window") { update { $0.startSession(now: $1) } }
             }
-            Button("Pop Banked Reset") { update { $0.popTicket(now: $1) } }
+            Button("Use Banked Reset") { update { $0.popTicket(now: $1) } }
                 .disabled(provider.tickets.isEmpty)
             if provider.weekly != nil {
                 Button("Reset Weekly") { update { $0.resetWeekly(now: $1) } }
@@ -47,8 +54,7 @@ struct ProviderEditor: View {
     private var tickets: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(ticketsAreLive && provider.tickets.isEmpty ? "No banked resets" : "Banked resets")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                sectionTitle(provider.tickets.isEmpty ? "No banked resets" : "Banked resets")
                 Spacer()
                 if !ticketsAreLive { Button { update { p, now in p.tickets.append(ResetTicket()); p.updatedAt = now } } label: {
                     Label("Add", systemImage: "plus").labelStyle(TightLabel())
@@ -83,9 +89,11 @@ struct ProviderEditor: View {
     @ViewBuilder private var paceSummary: some View {
         let paces = WindowKind.allCases.compactMap { provider.pace($0, now: store.now) }
         if !paces.isEmpty {
+            Hairline()
             VStack(alignment: .leading, spacing: 3) {
+                sectionTitle("Your pace")
                 ForEach(paces, id: \.kind) { Text($0.summary(now: store.now)) }
-                Text("Bar short of the mark: slow down. Past it: room to spare.").foregroundStyle(.tertiary)
+                Text("The mark on each bar is an even pace. Stay past it to last until the reset.")
             }
             .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
         }
@@ -102,23 +110,28 @@ struct ProviderEditor: View {
     private var identity: some View {
         HStack(spacing: 6) {
             NameField(name: provider.name) { name in update { p, _ in p.name = name } }
+            // Where the numbers come from is the first choice for a new provider, so it stays visible.
+            Picker("Usage from", selection: Binding(
+                get: { provider.source },
+                set: { source in
+                    sync.reset(provider.id)
+                    update { p, _ in p.source = source }
+                }
+            )) {
+                Text("Enter by Hand").tag(UsageSource?.none)
+                ForEach(UsageSync.availableSources(including: provider.source), id: \.self) {
+                    Text($0.label).tag(UsageSource?.some($0))
+                }
+            }
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .font(.system(size: 11))
+            .fixedSize()
             Menu {
                 Picker("Color", selection: Binding(
                     get: { provider.accent }, set: { accent in update { p, _ in p.accent = accent } }
                 )) {
                     ForEach(ProviderAccent.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                Picker("Usage", selection: Binding(
-                    get: { provider.source },
-                    set: { source in
-                        sync.reset(provider.id)
-                        update { p, _ in p.source = source }
-                    }
-                )) {
-                    Text("Enter by Hand").tag(UsageSource?.none)
-                    ForEach(UsageSync.availableSources(including: provider.source), id: \.self) {
-                        Text($0.label).tag(UsageSource?.some($0))
-                    }
                 }
                 if provider.source == nil {
                     Divider()
@@ -134,9 +147,6 @@ struct ProviderEditor: View {
                         store.update(provider.id) { p, _ in p.isEnabled = false }
                     }
                 }
-                Button("Delete Provider", role: .destructive) {
-                    withAnimation(.drawer) { store.remove(provider.id) }
-                }
             } label: {
                 Text("Options")
             }
@@ -150,6 +160,38 @@ struct ProviderEditor: View {
         Binding(
             get: { provider[kind] != nil },
             set: { isOn in update { p, _ in p[kind] = isOn ? QuotaWindow() : nil } })
+    }
+}
+
+/// An untouched provider goes right away; one with usage asks for a second click.
+struct DeleteProviderButton: View {
+    let store: AppStore
+    let provider: Provider
+    @ViewState private var isConfirming = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if isConfirming {
+                Button("Cancel") { isConfirming = false }
+                    .buttonStyle(ChipButtonStyle())
+            }
+            Button {
+                if provider.updatedAt == nil || isConfirming {
+                    withAnimation(.drawer) { store.remove(provider.id) }
+                } else {
+                    isConfirming = true
+                }
+            } label: {
+                if isConfirming {
+                    Text("Delete?")
+                } else {
+                    Image(systemName: "trash")
+                }
+            }
+            .buttonStyle(ChipButtonStyle(tint: .danger))
+            .help("Delete \(provider.name) from QuotaBar")
+            .accessibilityLabel(isConfirming ? "Confirm deleting \(provider.name)" : "Delete \(provider.name)")
+        }
     }
 }
 
