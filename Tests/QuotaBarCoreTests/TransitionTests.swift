@@ -108,6 +108,30 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).contains { $0.hasPrefix("state.unreadable") })
     }
 
+    @Test func reorderingMovesOneProviderIntoAnothersPlace() {
+        let rows = ["A", "B", "C"].map { provider($0) }
+        var state = AppState(providers: rows)
+        state.moveProvider(rows[0].id, to: rows[2].id)
+        #expect(state.providers.map(\.name) == ["B", "C", "A"])
+        state.moveProvider(rows[0].id, to: rows[1].id)
+        #expect(state.providers.map(\.name) == ["A", "B", "C"])
+
+        let middles = zip(rows, [50.0, 150, 250]).map { (id: $0.id, y: $1) }
+        func target(_ row: Int, _ y: Double) -> UUID? { Reorder.target(dragging: rows[row].id, pointerY: y, middles: middles) }
+        #expect(target(0, 260) == rows[2].id)
+        #expect(target(0, 160) == rows[1].id)
+        #expect(target(2, 40) == rows[0].id)
+        #expect(target(1, 160) == nil)
+    }
+
+    @Test func unknownDisplayChoiceFallsBack() throws {
+        let json = #"{"placement":"desktop","shortcut":"fn","blursAccountEmail":false}"#
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        #expect(settings.placement == .notch)
+        #expect(settings.shortcut == .controlOptionQ)
+        #expect(!settings.blursAccountEmail)
+    }
+
     @Test func stateFromOlderVersionKeepsItsSettings() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

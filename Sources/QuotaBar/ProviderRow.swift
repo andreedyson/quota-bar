@@ -7,6 +7,7 @@ struct ProviderSection: View {
     let sync: UsageSync
     let provider: Provider
     var isRecommended: Bool
+    var canReorder: Bool
     var onEdit: () -> Void
     @ViewState private var isHovering = false
 
@@ -114,6 +115,14 @@ struct ProviderSection: View {
             if !provider.tickets.isEmpty {
                 Pill(text: ticketText, symbol: "ticket.fill", color: provider.accent.color)
                     .help("Banked resets")
+            }
+
+            if canReorder {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(isHovering ? 0.6 : 0))
+                    .help("Drag the row to reorder")
+                    .accessibilityHidden(true)
             }
 
             pinButton

@@ -27,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let sync = UsageSync()
     private let notifier = Notifier()
     private let notch = NotchController()
+    private let menuBarIcon = MenuBarIcon()
+    private let shortcut = GlobalShortcut()
     private var timer: Timer?
     private var isLaunched = false
 
@@ -66,11 +68,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller: notch,
             quit: { [weak self] in self?.quit() }
         )
+        notch.showsWhenClosed = store.settings.placement.showsNotch
         notch.attach(rootView: rootView)
+        menuBarIcon.onClick = { [weak self] screen in self?.notch.toggle(on: screen) }
+        shortcut.onPress = { [weak self] in
+            guard let self else { return }
+            // Without a notch to go to, open where the user is looking.
+            let pointer = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+            notch.toggle(on: store.settings.placement.showsNotch ? nil : pointer)
+        }
 
         store.onChange = { [weak self] in
             guard let self else { return }
             notifier.reschedule(for: store.state, now: store.now)
+            applyDisplaySettings()
         }
         monitor.onPasswordPrompt = { [weak self] isUp in
             guard let self else { return }
@@ -91,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.refreshAll()
         notifier.reschedule(for: store.state, now: store.now)
         tick()
+        applyDisplaySettings()
         schedule(every: 5)
 
         if CommandLine.arguments.contains("--open") {
@@ -98,6 +110,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.notch.open(activate: true)
             }
         }
+    }
+
+    /// Opening the app again always shows the panel, even when a crowded menu bar hides the icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !notch.isShown { notch.open(activate: true) }
+        return false
+    }
+
+    private func applyDisplaySettings() {
+        notch.showsWhenClosed = store.settings.placement.showsNotch
+        notch.isShortcutTaken = !shortcut.set(store.settings.shortcut)
+        menuBarIcon.update(store: store, hasRisk: monitor.risk != nil)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -122,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.tick()
         monitor.tick(now: store.now, isVisible: notch.isShown)
         sync.tick(store: store, isVisible: notch.isShown)
+        menuBarIcon.update(store: store, hasRisk: monitor.risk != nil)
         if let risk = monitor.newRisk() {
             let stops = store.settings.autoDisablesSoftAwake && monitor.isSoftAwake
             if stops { monitor.stopForSafety(risk) }

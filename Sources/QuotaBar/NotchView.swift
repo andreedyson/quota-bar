@@ -114,7 +114,7 @@ struct NotchRootView: View {
 
     private var closedContent: some View {
         let pick = store.recommendation
-        let remaining = recommendedRemainingPercent
+        let remaining = store.pickRemaining
 
         return HStack(spacing: 0) {
             HStack(spacing: 4) {
@@ -174,22 +174,6 @@ struct NotchRootView: View {
         }
         .padding(.horizontal, topEarRadius)
         .frame(height: max(32, controller.geometry.hardwareNotchHeight))
-    }
-
-    private var recommendedRemainingPercent: Double? {
-        guard let provider = recommendedProvider, provider.updatedAt != nil else { return nil }
-        // With the week used up, a full 5-hour window is not usable quota.
-        if let weekly = provider.weekly?.effectiveRemaining(at: store.now),
-           BurnEngine.verdict(for: provider, now: store.now) == .out {
-            return min(weekly, provider.session?.effectiveRemaining(at: store.now) ?? 100)
-        }
-        if let session = provider.session {
-            return session.effectiveRemaining(at: store.now)
-        }
-        if let weekly = provider.weekly {
-            return weekly.effectiveRemaining(at: store.now)
-        }
-        return nil
     }
 
     // MARK: - Expanded Notch
@@ -263,6 +247,25 @@ struct NotchRootView: View {
                         get: { store.settings.blursAccountEmail },
                         set: { store.settings.blursAccountEmail = $0 }
                     ))
+                    Divider()
+                    Picker("Show QuotaBar In", selection: Binding(
+                        get: { store.settings.placement },
+                        set: { store.settings.placement = $0 }
+                    )) {
+                        ForEach(AppPlacement.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    if store.settings.placement.showsMenuBarIcon {
+                        Toggle("Show Percentage in Menu Bar", isOn: Binding(
+                            get: { store.settings.showsPercentInMenuBar },
+                            set: { store.settings.showsPercentInMenuBar = $0 }
+                        ))
+                    }
+                    Picker("Keyboard Shortcut", selection: Binding(
+                        get: { store.settings.shortcut },
+                        set: { store.settings.shortcut = $0 }
+                    )) {
+                        ForEach(OpenShortcut.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 11.5, weight: .medium))
@@ -273,7 +276,7 @@ struct NotchRootView: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("Settings: Launch at Login, notch display and email privacy")
+                .help("Settings: login, notch or menu bar, keyboard shortcut and email privacy")
                 .accessibilityLabel("Settings")
 
                 Button(action: quit) {
@@ -352,25 +355,8 @@ struct NotchRootView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
             } else {
-                let list = VStack(spacing: 0) {
-                    ForEach(Array(enabled.enumerated()), id: \.element.id) { index, provider in
-                        if index > 0 {
-                            Hairline().padding(.horizontal, 10)
-                        }
-                        ProviderSection(
-                            store: store,
-                            sync: sync,
-                            provider: provider,
-                            isRecommended: store.recommendation.providerID == provider.id
-                                && store.recommendation.kind != .wait
-                                && store.recommendation.kind != .setUp,
-                            onEdit: {
-                                withAnimation(.drawer) { store.expandedID = provider.id }
-                            }
-                        )
-                    }
-                }
-                .padding(.horizontal, -10)
+                let list = ProviderList(store: store, sync: sync, controller: controller)
+                    .padding(.horizontal, -10)
 
                 if enabled.count > 4 {
                     ScrollView { list }
@@ -452,6 +438,9 @@ struct NotchRootView: View {
         }
         if let loginError {
             noticeText("Launch at Login failed: \(loginError)", color: .warning)
+        }
+        if controller.isShortcutTaken {
+            noticeText("\(store.settings.shortcut.label) is used by another app. Pick another Keyboard Shortcut in the gear menu.", color: .warning)
         }
         if let error = store.saveError {
             noticeText("Changes are not being saved: \(error)", color: .danger)

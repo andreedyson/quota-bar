@@ -30,6 +30,17 @@ final class AppStore {
     }
     var recommendation: Recommendation { BurnEngine.recommend(state.providers, pinnedID: state.pinnedID, now: now) }
 
+    /// Percent left for the current pick, shown in the closed notch and the menu bar.
+    var pickRemaining: Double? {
+        guard let id = recommendation.providerID, let provider = providers.first(where: { $0.id == id }),
+              provider.updatedAt != nil else { return nil }
+        let weekly = provider.weekly?.effectiveRemaining(at: now)
+        let session = provider.session?.effectiveRemaining(at: now)
+        // With the week used up, a full 5-hour window is not usable quota.
+        if let weekly, BurnEngine.verdict(for: provider, now: now) == .out { return min(weekly, session ?? 100) }
+        return session ?? weekly
+    }
+
     /// The next 5-hour reset among visible providers, for "Until 5h Reset".
     var nextSessionReset: Date? {
         providers.filter(\.isEnabled).compactMap(\.session?.resetsAt).filter { $0 > now }.min()
@@ -76,6 +87,10 @@ final class AppStore {
             $0.providers.removeAll { $0.id == id }
             if $0.pinnedID == id { $0.pinnedID = nil }
         }
+    }
+
+    func move(_ id: UUID, to target: UUID) {
+        mutate { $0.moveProvider(id, to: target) }
     }
 
     /// Only one provider is pinned at a time; pinning another replaces it.

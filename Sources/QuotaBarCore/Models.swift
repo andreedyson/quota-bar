@@ -97,6 +97,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var notificationsEnabled = false
     public var autoDisablesSoftAwake = false
     public var blursAccountEmail = true
+    public var showsPercentInMenuBar = true
+    public var placement = AppPlacement.notch
+    public var shortcut = OpenShortcut.controlOptionQ
 
     public init() {}
 
@@ -110,6 +113,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         notificationsEnabled = try flag(.notificationsEnabled, notificationsEnabled)
         autoDisablesSoftAwake = try flag(.autoDisablesSoftAwake, autoDisablesSoftAwake)
         blursAccountEmail = try flag(.blursAccountEmail, blursAccountEmail)
+        showsPercentInMenuBar = try flag(.showsPercentInMenuBar, showsPercentInMenuBar)
+        // A choice from a newer version must not make the whole file unreadable.
+        placement = (try? values.decode(AppPlacement.self, forKey: .placement)) ?? placement
+        shortcut = (try? values.decode(OpenShortcut.self, forKey: .shortcut)) ?? shortcut
     }
 }
 

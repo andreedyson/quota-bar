@@ -19,8 +19,8 @@ struct NotchGeometry: Equatable {
     )
 
     @MainActor
-    static func current() -> NotchGeometry {
-        let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 })
+    static func current(on preferred: NSScreen? = nil) -> NotchGeometry {
+        let screen = preferred ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 })
             ?? NSScreen.main
             ?? NSScreen.screens.first
         guard let screen else { return .preview }
@@ -170,6 +170,17 @@ final class NotchController {
     var activeTab: NotchTab = .quotas
     var geometry: NotchGeometry
 
+    var isShortcutTaken = false
+
+    /// Off when only the menu bar icon is shown.
+    @ObservationIgnored var showsWhenClosed = true {
+        didSet {
+            guard showsWhenClosed != oldValue, !isExpanded, shrinkTask == nil else { return }
+            if showsWhenClosed { panel?.orderFrontRegardless() } else { panel?.orderOut(nil) }
+        }
+    }
+    @ObservationIgnored var isDragging = false
+    @ObservationIgnored private var ignoresHoverUntil = Date.distantPast
     @ObservationIgnored var isPasswordPromptUp = false
     @ObservationIgnored var onOpen: () -> Void = {}
     @ObservationIgnored var onClose: () -> Void = {}
@@ -196,7 +207,7 @@ final class NotchController {
         hosting.wantsLayer = true
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
         panel.contentView = hosting
-        panel.orderFrontRegardless()
+        if showsWhenClosed { panel.orderFrontRegardless() }
         self.panel = panel
 
         installObservers()
@@ -214,6 +225,7 @@ final class NotchController {
             closeTask?.cancel()
             closeTask = nil
             if !isExpanded {
+                guard Date() > ignoresHoverUntil else { return }
                 withAnimation(.notchHover) { isHoveringClosed = true }
                 openTask?.cancel()
                 openTask = Task { [weak self] in
@@ -233,7 +245,8 @@ final class NotchController {
         }
     }
 
-    func open(activate: Bool = true) {
+    /// `takesKeys` gives the panel the keyboard while the app in front stays active, as Spotlight does.
+    func open(activate: Bool = true, takesKeys: Bool = false, on screen: NSScreen? = nil) {
         openTask?.cancel()
         openTask = nil
         closeTask?.cancel()
@@ -242,12 +255,14 @@ final class NotchController {
         shrinkTask = nil
 
         if let panel {
-            geometry = .current()
+            geometry = .current(on: screen)
             panel.allowsKeyFocus = true
             panel.setFrame(geometry.expandedFrame, display: true)
             panel.orderFrontRegardless()
             if activate {
                 NSApp.activate(ignoringOtherApps: true)
+                panel.makeKey()
+            } else if takesKeys {
                 panel.makeKey()
             }
         }
@@ -269,6 +284,7 @@ final class NotchController {
 
         guard isExpanded else { return }
         if isPasswordPromptUp && !force { return }
+        isDragging = false
 
         withAnimation(.notchClose) {
             isExpanded = false
@@ -282,17 +298,35 @@ final class NotchController {
         shrinkTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(360))
             guard !Task.isCancelled, let self, !self.isExpanded else { return }
+            // It may have opened on another display.
+            self.geometry = .current()
             self.panel?.setFrame(
                 self.geometry.closedFrame(width: self.lastClosedWidth, height: self.geometry.hardwareNotchHeight),
                 display: true
             )
+            self.restoreClosedWindow()
             self.shrinkTask = nil
             self.onClose()
         }
     }
 
-    func toggle() {
-        if isExpanded { close(force: true) } else { open(activate: true) }
+    /// Reordering the window is what hands the keyboard back to the app in front.
+    private func restoreClosedWindow() {
+        guard let panel, panel.isKeyWindow || !showsWhenClosed else { return }
+        // The pointer may rest on the notch; its return must not reopen the panel.
+        ignoresHoverUntil = Date() + 0.3
+        panel.orderOut(nil)
+        if showsWhenClosed { panel.orderFrontRegardless() }
+    }
+
+    func toggle(on screen: NSScreen? = nil) {
+        guard !isPasswordPromptUp else { return }
+        if isExpanded { close() } else { open(activate: false, takesKeys: true, on: screen) }
+    }
+
+    func endDrag() {
+        isDragging = false
+        if let panel, !panel.frame.contains(NSEvent.mouseLocation) { scheduleHoverClose() }
     }
 
     func bringToFront() {
@@ -325,7 +359,7 @@ final class NotchController {
 
     /// Keep the notch open while typing in a text field, running an admin prompt, or browsing a menu.
     private var shouldStayOpen: Bool {
-        if isPasswordPromptUp { return true }
+        if isPasswordPromptUp || isDragging { return true }
         if let responder = panel?.firstResponder, responder is NSTextView { return true }
         // If a SwiftUI Menu or NSPopUpButton is currently tracking, don't yank the panel away.
         if NSApp.windows.contains(where: { $0 != panel && $0.isVisible && $0.level.rawValue >= NSWindow.Level.popUpMenu.rawValue }) {

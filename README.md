@@ -21,7 +21,7 @@ Version 1.0.0 runs in the menu bar. [Build from source](#build-from-source) for 
 
 <br />
 
-<img src="docs/notch-busy.png" width="560" alt="QuotaBar expanded notch showing a Burn Now recommendation, inline quota bars with pace marks, exact reset hours, countdowns, and live Mac health dock">
+<img src="docs/notch-busy.png" width="560" alt="QuotaBar expanded notch showing a Burn Now recommendation, labeled quota bars with pace marks, reset times, and live Mac health dock">
 
 *The screenshots use sample data. On external displays, QuotaBar appears at the top center of the screen.*
 
@@ -31,13 +31,15 @@ Version 1.0.0 runs in the menu bar. [Build from source](#build-from-source) for 
 
 ## Read your quota
 
-The left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. The collapsed notch hugs the camera cutout tightly to leave room for your app menus and menu bar icons; turn off **Show Timer in Notch** in the gear menu for even more space. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it.
+The left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. The collapsed notch hugs the camera cutout tightly to leave room for your app menus and menu bar icons; turn off **Show Timer in Notch** in the gear menu for even more space. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it. You can also press `⌃⌥Q` in any app to open or close it.
 
-Each bar shows the percentage left. The tick marks how much you would have left at an even pace. If the bar falls short of the tick, QuotaBar estimates when you'll run out and how much you can use per hour or day until the reset. It averages usage since the window opened, so a warning after an early burst can disappear later.
+Each bar shows the percentage left and turns red at 10% or less. A dimmed five-hour bar means the week is used up. The tick marks how much you would have left at an even pace. If the bar falls short of the tick, QuotaBar estimates when you'll run out and how much you can use per hour or day until the reset. It averages usage since the window opened, so a warning after an early burst can disappear later.
 
 QuotaBar recommends using expiring banked resets first. Next, it checks for unused quota about to reset. Otherwise, it recommends the provider with the most room to spare.
 
 To follow one provider instead, click the pin on its row. It moves to the top of the list, and the banner and collapsed notch track it even after it runs out. Click the pin again to return to automatic picks.
+
+To change the order, drag a row up or down. The pinned provider stays on top.
 
 ### Track usage manually
 
@@ -68,7 +70,7 @@ Guard shows the thermal state, chip and battery temperatures, and system load. I
       <sub>Open Guard to choose when QuotaBar should turn off Soft Awake.</sub>
     </td>
     <td align="center" valign="top">
-      <img src="docs/notch-editing.png" width="380" alt="QuotaBar inline provider editor showing quick paste, sliders, pace summary, and banked resets">
+      <img src="docs/notch-editing.png" width="380" alt="QuotaBar inline provider editor showing the usage source, quick paste, sliders, pace summary, and banked resets">
       <br />
       <sub>Click a provider to check your pace, edit banked resets, or paste usage.</sub>
     </td>
@@ -109,7 +111,7 @@ To update a source install, run `git pull --ff-only` and repeat `scripts/build-a
 
 ## First launch
 
-QuotaBar has no Dock icon. In v1.0.0, click the menu bar icon. In the source build, hover over the notch or click it.
+QuotaBar has no Dock icon. In v1.0.0, click the menu bar icon. In the source build, hover over the notch, click it, or press `⌃⌥Q`.
 
 If macOS blocks the app, check that the download came from the official release page. QuotaBar uses an ad hoc signature and lacks Apple notarization. If you trust the download, open System Settings, select **Privacy & Security**, and click **Open Anyway**. Keep system protections enabled.
 
@@ -124,6 +126,16 @@ For automatic quota updates, install the provider's command-line tool and sign i
 | Antigravity | `agy usage` | `Weekly Limit Remaining` |
 
 If `agy` is not found, try `~/.gemini/bin/agy usage`.
+
+### Notch or menu bar
+
+Click the gear and choose **Show QuotaBar In** to use the notch, a menu bar icon, or both. The icon shows the percentage left for the current pick; turn off **Show Percentage in Menu Bar** to show only the icon. Clicking it opens the same panel at the top center of that display.
+
+If a crowded menu bar hides the icon, press the keyboard shortcut or open QuotaBar again from Applications.
+
+### Keyboard shortcut
+
+`⌃⌥Q` opens and closes QuotaBar from any app. Click the gear and choose **Keyboard Shortcut** to switch to `⌃⌥U` or `⌃⌥⌘Q`, or to turn it off. It needs no Accessibility permission. If another app has claimed the shortcut, QuotaBar tells you to pick a different one.
 
 ### Notch controls
 
