@@ -13,7 +13,7 @@ jobs:
   verify:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: swift test
@@ -21,7 +21,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
       - run: scripts/test-install.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release
           path: build/QuotaBar-macos-arm64.zip*
@@ -33,10 +33,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release
           path: build
@@ -60,7 +60,7 @@ jobs:
           if [[ "$HAS_TOKEN" != true ]]; then
             echo "::notice::Update the Homebrew tap manually using the published checksum."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.tap.outputs.enabled == 'true'
         with:
           repository: andreedyson/homebrew-tap
