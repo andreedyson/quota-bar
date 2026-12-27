@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let notifier = Notifier()
     private let notch = NotchController()
     private let menuBarIcon = MenuBarIcon()
+    private let widgets = DesktopWidgets()
     private let shortcut = GlobalShortcut()
     private var timer: Timer?
     private var isLaunched = false
@@ -52,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             monitor.refreshAll()
             store.tick()
+            monitor.tick(now: store.now, isVisible: true, showingGuard: notch.activeTab == .macGuard, settings: store.settings)
             schedule(every: 1)
         }
         notch.onClose = { [weak self] in
@@ -78,9 +80,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notch.toggle(on: store.settings.placement.showsNotch ? nil : pointer)
         }
 
-        store.onChange = { [weak self] in
+        store.onChange = { [weak self] previous in
             guard let self else { return }
             notifier.reschedule(for: store.state, now: store.now)
+            notifier.sendUsageChanges(from: previous, to: store.state, now: store.now)
             applyDisplaySettings()
         }
         monitor.onPasswordPrompt = { [weak self] isUp in
@@ -120,8 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func applyDisplaySettings() {
         notch.showsWhenClosed = store.settings.placement.showsNotch
+        widgets.update(store: store, monitor: monitor)
         notch.isShortcutTaken = !shortcut.set(store.settings.shortcut)
-        menuBarIcon.update(store: store, hasRisk: monitor.risk != nil)
+        menuBarIcon.update(store: store, monitor: monitor)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -144,9 +148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func tick() {
         store.tick()
-        monitor.tick(now: store.now, isVisible: notch.isShown)
+        monitor.tick(now: store.now, isVisible: notch.isShown,
+                     showingGuard: notch.isShown && notch.activeTab == .macGuard, settings: store.settings)
+        Updates.shared.checkIfDue(enabled: store.settings.autoUpdates, now: store.now)
         sync.tick(store: store, isVisible: notch.isShown)
-        menuBarIcon.update(store: store, hasRisk: monitor.risk != nil)
+        menuBarIcon.update(store: store, monitor: monitor)
         if let risk = monitor.newRisk() {
             let stops = store.settings.autoDisablesSoftAwake && monitor.isSoftAwake
             if stops { monitor.stopForSafety(risk) }

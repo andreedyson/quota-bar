@@ -14,7 +14,7 @@ enum PreviewRenderer {
     }
 
     private enum Scene: String, CaseIterable {
-        case closed, busy, pinned, editing, macGuard, warning
+        case closed, busy, pinned, editing, insights, compact, presenting, macGuard, warning
     }
 
     private static func draw(_ scene: Scene, to url: URL) {
@@ -63,10 +63,34 @@ enum PreviewRenderer {
             store.addProvider()
             store.expandedID = nil
         }
-        if scene == .editing { store.expandedID = store.providers[0].id }
+        if scene == .editing || scene == .insights { store.expandedID = store.providers[0].id }
+        if scene == .insights {
+            store.showsInsights = true
+            store.settings.notificationsEnabled = true
+            store.update(store.providers[0].id) { p, now in
+                p.monthlyUSD = 20
+                p.codingSession = CodingSession(start: now - 2200)
+                p.codingSession?.usage.session = 12
+                p.history = [22, 57, 42, 12, 71, 54, 39].enumerated().map { i, amount in
+                    var entry = UsageDay(date: Calendar.current.startOfDay(for: now - Double(6 - i) * day))
+                    entry.usage.session = Double(amount)
+                    return entry
+                }
+            }
+        }
+        if scene == .compact { store.settings.compact = true }
+        if scene == .presenting { store.settings.presenting = true }
 
         let canvasWidth: CGFloat = scene == .closed ? 480 : 620
-        let canvasHeight: CGFloat = scene == .closed ? 110 : (scene == .editing ? 600 : (scene == .pinned ? 520 : (scene == .busy ? 460 : 340)))
+        let canvasHeight: CGFloat = switch scene {
+        case .closed: 110
+        case .compact: 250
+        case .presenting: 160
+        case .editing: 600
+        case .pinned: 520
+        case .busy, .macGuard, .insights: 460
+        case .warning: 500
+        }
 
         let previewBackdrop = ZStack(alignment: .top) {
             // Subtle desktop wallpaper + translucent menu bar strip so the concave notch ears are visible.

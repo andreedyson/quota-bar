@@ -17,7 +17,22 @@ final class MacMonitor {
     private(set) var batteryTemperature: Double?
     /// Busy app, full memory or low disk. Empty when all is well.
     private(set) var notes: [String] = []
-    private(set) var memoryDetail = ""
+    private(set) var cpu: Double?
+    private(set) var ram: Capacity?
+    private(set) var disk: Capacity?
+    private(set) var traffic: Traffic?
+    private(set) var pressure: Int32?
+    private(set) var health = BatteryDetails()
+    private(set) var processes = [ProcessUsage]()
+    @ObservationIgnored private var previousCPU: CPUTicks?
+    @ObservationIgnored private var previousNetwork: NetworkSample?
+    @ObservationIgnored private var lastDisk = Date.distantPast
+    @ObservationIgnored private var lastMetrics = Date.distantPast
+    @ObservationIgnored private var readingProcesses = false
+    var memoryDetail: String {
+        guard let pressure else { return "Unknown" }
+        return pressure >= 4 ? "Critical" : pressure >= 2 ? "High" : "Normal"
+    }
     private(set) var isSleepDisabled = false
     private(set) var isChangingLidMode = false
     private(set) var lidModeError: String?
@@ -35,7 +50,6 @@ final class MacMonitor {
     @ObservationIgnored private var lastAlert: (isHeat: Bool, at: Date)?
     @ObservationIgnored private var wasAtRisk = false
     @ObservationIgnored private let sensors = TemperatureSensors()
-    @ObservationIgnored private var busiest: BusyApp?
     @ObservationIgnored private var lastNotes = Date.distantPast
 
     var isAwake: Bool { isSoftAwake || isSleepDisabled }
@@ -43,13 +57,29 @@ final class MacMonitor {
 
     // MARK: Polling
 
-    func tick(now: Date, isVisible: Bool) {
+    func tick(now: Date, isVisible: Bool, showingGuard: Bool, settings: AppSettings) {
         if let end = softAwakeEndsAt, end <= now { stopSoftAwake() }
         if now.timeIntervalSince(lastReading) >= (isVisible ? 3 : 15) {
             lastReading = now
             readSensors()
         }
-        if isVisible, now.timeIntervalSince(lastNotes) >= 10 { readNotes(now: now) }
+        var metrics: [DisplayMetric] = []
+        if settings.placement.showsNotch { metrics += [settings.notchMetric, settings.notchDetail] }
+        if settings.placement.showsMenuBarIcon { metrics.append(settings.menuMetric) }
+        if isVisible || settings.healthWidget || metrics.contains(where: { [.cpu, .ram, .down, .up].contains($0) }) {
+            if now.timeIntervalSince(lastMetrics) >= 2 { readMetrics(now: now) }
+        }
+        if now.timeIntervalSince(lastDisk) >= 60 {
+            lastDisk = now
+            Task { disk = await Task.detached(priority: .utility) { SystemReadings.disk() }.value }
+        }
+        if showingGuard && !settings.presenting && now.timeIntervalSince(lastNotes) >= 5 { readProcesses(now: now) }
+        let top = processes.filter { $0.name != "QuotaBar" }.max { $0.cpu < $1.cpu }
+        let found = MacHealth.notes(
+            thermal: thermal, busiest: top.map { BusyApp(name: $0.name, cpu: $0.cpu) },
+            isMemoryCritical: (pressure ?? 0) >= 4, freeDiskBytes: disk?.free,
+            warningBytes: Int64(settings.diskWarningGB) * 1_000_000_000)
+        if found != notes { notes = found }
         refreshSleepDisabled()
     }
 
@@ -76,23 +106,29 @@ final class MacMonitor {
         batteryTemperature = MacHealth.batteryTemperature(temperatures.battery)
     }
 
-    /// Only runs while the popover is open, and only looks for a busy app when the Mac is warm.
-    private func readNotes(now: Date) {
+    private func readMetrics(now: Date) {
+        if now.timeIntervalSince(lastMetrics) > 30 { previousCPU = nil }
+        lastMetrics = now
+        let ticks = SystemReadings.cpu()
+        cpu = ticks?.fraction(since: previousCPU)
+        previousCPU = ticks
+        ram = SystemReadings.ram()
+        var level: Int32 = 0, size = MemoryLayout<Int32>.size
+        pressure = sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 ? level : nil
+        let sample = SystemReadings.network()
+        traffic = sample?.rate(since: previousNetwork)
+        previousNetwork = sample
+        if battery != nil { health = BatteryDetails.read() }
+    }
+
+    private func readProcesses(now: Date) {
+        guard !readingProcesses else { return }
         lastNotes = now
+        readingProcesses = true
         Task {
-            if thermal >= .fair {
-                let result = await Command.run("/bin/ps", ["-Aeo", "pcpu=,comm="])
-                busiest = BusyApp.busiest(inPsOutput: result.output, excluding: "QuotaBar")
-            }
-            var level: Int32 = 1, size = MemoryLayout<Int32>.size
-            sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0)
-            memoryDetail = level >= 4 ? "Memory pressure: critical" : level >= 2 ? "Memory pressure: high" : "Memory pressure: normal"
-            let disk = try? URL(fileURLWithPath: NSHomeDirectory())
-                .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            let found = MacHealth.notes(
-                thermal: thermal, busiest: busiest, isMemoryCritical: level >= 4,
-                freeDiskBytes: disk?.volumeAvailableCapacityForImportantUsage)
-            if found != notes { notes = found }
+            defer { readingProcesses = false }
+            let result = await Command.run("/bin/ps", ["-Aeo", "pcpu=,rss=,comm="], timeout: 4)
+            processes = await Task.detached(priority: .utility) { ProcessUsage.parse(result.output) }.value
         }
     }
 
@@ -238,6 +274,12 @@ final class MacMonitor {
                     chip: Double, batteryHeat: Double, notes: [String]) {
         chipTemperature = chip
         batteryTemperature = batteryHeat
+        cpu = sleepDisabled ? 0.91 : 0.23
+        ram = Capacity(total: 16 << 30, used: sleepDisabled ? 15 << 30 : 9 << 30)
+        disk = Capacity(total: 512_000_000_000, used: sleepDisabled ? 506_000_000_000 : 312_000_000_000)
+        pressure = sleepDisabled ? 4 : 1
+        traffic = Traffic(down: 2_600_000, up: 340_000)
+        health = BatteryDetails(cycles: 208, maximum: 94, remaining: 9600)
         self.notes = notes
         self.thermal = thermal
         self.battery = battery

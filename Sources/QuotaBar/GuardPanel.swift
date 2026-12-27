@@ -11,6 +11,7 @@ struct GuardPanel: View {
         VStack(alignment: .leading, spacing: 11) {
             telemetryStrip
 
+            ResourcePanel(store: store, monitor: monitor)
             if !monitor.notes.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "info.circle.fill").font(.system(size: 10))

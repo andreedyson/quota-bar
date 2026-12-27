@@ -70,7 +70,7 @@ extension QuotaWindow {
 
 extension Provider {
     public func pace(_ kind: WindowKind, now: Date) -> Pace? {
-        guard let window = self[kind], let updatedAt else { return nil }
+        guard preset == nil, let window = self[kind], let updatedAt else { return nil }
         return Pace(window, kind: kind, readAt: min(updatedAt, now), now: now)
     }
 

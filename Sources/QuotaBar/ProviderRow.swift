@@ -19,7 +19,7 @@ struct ProviderSection: View {
                 Text(emptyText)
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
-            } else {
+            } else if !store.settings.compact {
                 VStack(spacing: 6) {
                     ForEach(WindowKind.allCases, id: \.self) { kind in
                         if let window = provider[kind] {
@@ -32,7 +32,7 @@ struct ProviderSection: View {
                 }
             }
 
-            if let pace = provider.paceWarning(now: store.now) {
+            if !store.settings.compact, let pace = provider.paceWarning(now: store.now) {
                 HStack(spacing: 5) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 9))
@@ -46,7 +46,7 @@ struct ProviderSection: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 10)
+        .padding(.vertical, store.settings.compact ? 6 : 10)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(rowTint)
@@ -95,7 +95,7 @@ struct ProviderSection: View {
                             .foregroundStyle(.secondary)
                     }
                 case .out:
-                    Text(usedUpText)
+                    Text(store.settings.compact ? "Out" : usedUpText)
                         .font(.system(size: 11, weight: .medium))
                         .monospacedDigit()
                         .fixedSize()
@@ -105,14 +105,26 @@ struct ProviderSection: View {
                 }
             }
 
-            if provider.source != nil, let account = sync.status(of: provider.id).account {
+            if store.settings.compact {
+                Spacer(minLength: 3)
+                if provider.updatedAt != nil {
+                    ForEach(WindowKind.allCases, id: \.self) { kind in
+                        if let window = provider[kind] {
+                            let value = window.effectiveRemaining(at: store.now)
+                            let reset = window.timeLeft(at: store.now).map { " · " + TimeText.compact($0) } ?? ""
+                            Pill(text: "\(provider.label(kind)) \(Int(value))%\(reset)",
+                                 color: value <= 10 ? .danger : provider.accent.color)
+                        }
+                    }
+                }
+            } else if provider.source != nil, let account = sync.status(of: provider.id).account {
                 AccountEmail(email: account, blursByDefault: store.settings.blursAccountEmail)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Spacer(minLength: 8)
             }
 
-            if !provider.tickets.isEmpty {
+            if !provider.tickets.isEmpty && !store.settings.compact {
                 Pill(text: ticketText, symbol: "ticket.fill", color: provider.accent.color)
                     .help("Banked resets")
             }
@@ -240,11 +252,11 @@ private struct InlineMeterRow: View {
     var body: some View {
         let remaining = window.effectiveRemaining(at: store.now)
         let isLow = remaining <= 10
-        let evenPace = window.evenPace(kind, at: store.now)
+        let evenPace = provider.preset != nil ? nil : window.evenPace(kind, at: store.now)
         let isTooFast = provider.pace(kind, now: store.now)?.isTooFast == true
 
         HStack(spacing: 8) {
-            Text(kind == .session ? "5-hour" : "Week")
+            Text(provider.label(kind))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color.white.opacity(0.65))
                 .frame(width: 40, alignment: .leading)

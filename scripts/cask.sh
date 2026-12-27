@@ -12,7 +12,7 @@ cask "quotabar" do
 
   url "$url"
   name "QuotaBar"
-  desc "Mac notch AI quota tracker and awake guard"
+  desc "AI quota tracker with reset alerts and system monitoring"
   homepage "https://github.com/andreedyson/quota-bar"
 
   depends_on arch: :arm64

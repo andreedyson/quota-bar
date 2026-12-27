@@ -64,6 +64,12 @@ public struct Provider: Codable, Equatable, Identifiable, Sendable {
     public var source: UsageSource?
     /// Nil until the first edit, so untouched defaults are never shown as real usage.
     public var updatedAt: Date?
+    public var preset: UsagePreset?
+    public var alertLevels: [Int]?
+    public var notifyOnRefill: Bool?
+    public var history: [UsageDay]?
+    public var codingSession: CodingSession?
+    public var monthlyUSD: Double?
 
     public init(
         id: UUID = UUID(), name: String, accent: ProviderAccent, isEnabled: Bool = true,
@@ -99,6 +105,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var blursAccountEmail = true
     public var showsPercentInMenuBar = true
     public var placement = AppPlacement.notch
+    public var diskWarningGB = 10
+    public var compact = false
+    public var presenting = false
+    public var autoUpdates = false
+    public var quotaWidget = false
+    public var healthWidget = false
+    public var notchMetric = DisplayMetric.quota
+    public var notchDetail = DisplayMetric.timer
+    public var menuMetric = DisplayMetric.quota
     public var shortcut = OpenShortcut.controlOptionQ
 
     public init() {}
@@ -114,6 +129,16 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoDisablesSoftAwake = try flag(.autoDisablesSoftAwake, autoDisablesSoftAwake)
         blursAccountEmail = try flag(.blursAccountEmail, blursAccountEmail)
         showsPercentInMenuBar = try flag(.showsPercentInMenuBar, showsPercentInMenuBar)
+        diskWarningGB = (try? values.decode(Int.self, forKey: .diskWarningGB)) ?? 10
+        if ![0, 5, 10, 20, 50, 100].contains(diskWarningGB) { diskWarningGB = 10 }
+        compact = try flag(.compact, compact)
+        presenting = try flag(.presenting, presenting)
+        autoUpdates = try flag(.autoUpdates, autoUpdates)
+        quotaWidget = try flag(.quotaWidget, quotaWidget)
+        healthWidget = try flag(.healthWidget, healthWidget)
+        notchMetric = (try? values.decode(DisplayMetric.self, forKey: .notchMetric)) ?? .quota
+        notchDetail = (try? values.decode(DisplayMetric.self, forKey: .notchDetail)) ?? (showsTimerInMenuBar ? .timer : .none)
+        menuMetric = (try? values.decode(DisplayMetric.self, forKey: .menuMetric)) ?? (showsPercentInMenuBar ? .quota : .none)
         // A choice from a newer version must not make the whole file unreadable.
         placement = (try? values.decode(AppPlacement.self, forKey: .placement)) ?? placement
         shortcut = (try? values.decode(OpenShortcut.self, forKey: .shortcut)) ?? shortcut

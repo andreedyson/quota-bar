@@ -2,18 +2,16 @@
 
 # QuotaBar
 
-Track your remaining Claude Code, Codex, and Antigravity quota and see when each limit resets.
+Track AI quotas and resets, measure coding sessions, and check your Mac’s health from the notch or menu bar.
 
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple)
-![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%E2%80%93M4-333333?style=flat-square)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-333333?style=flat-square)
 ![Swift 6](https://img.shields.io/badge/Swift-6.0%2B-F05138?style=flat-square&logo=swift&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-[![Download QuotaBar v1.0.0 for Apple silicon](https://img.shields.io/badge/Download_v1.0.0-macOS_ARM64_ZIP-167347?style=for-the-badge)](https://github.com/andreedyson/quota-bar/releases/download/v1.0.0/QuotaBar-v1.0.0-macos-arm64.zip)
+[![Download QuotaBar for Apple silicon](https://img.shields.io/badge/Download-macOS_ARM64_ZIP-167347?style=for-the-badge)](https://github.com/andreedyson/quota-bar/releases/latest/download/QuotaBar-macos-arm64.zip)
 
-[Latest release](https://github.com/andreedyson/quota-bar/releases/latest) · [Installation and first launch](#set-it-up)
-
-Version 1.0.0 runs in the menu bar. [Build from source](#build-from-source) for the notch interface shown below.
+[What’s new in v1.2.0](docs/releases/v1.2.0.md) · [Install or upgrade](#set-it-up) · [Mac health](#mac-health) · [Insights and alerts](#insights-and-alerts)
 
 <br />
 
@@ -31,7 +29,7 @@ Version 1.0.0 runs in the menu bar. [Build from source](#build-from-source) for 
 
 ## Read your quota
 
-The left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. The collapsed notch hugs the camera cutout tightly to leave room for your app menus and menu bar icons; turn off **Show Timer in Notch** in the gear menu for even more space. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it. You can also press `⌃⌥Q` in any app to open or close it.
+By default, the left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. The collapsed notch hugs the camera cutout tightly to leave room for your app menus and menu bar icons; choose **Collapsed Notch → Right Side → Off** in the gear menu for even more space. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it. You can also press `⌃⌥Q` in any app to open or close it.
 
 Each bar shows the percentage left and turns red at 10% or less. A dimmed five-hour bar means the week is used up. The tick marks how much you would have left at an even pace. If the bar falls short of the tick, QuotaBar estimates when you'll run out and how much you can use per hour or day until the reset. It averages usage since the window opened, so a warning after an early burst can disappear later.
 
@@ -43,9 +41,39 @@ To change the order, drag a row up or down. The pinned provider stays on top.
 
 ### Track usage manually
 
-Click a provider to enter or paste usage. QuotaBar reads `39% used` as 61% left and `39%` as 39% left. Review the result before you apply it.
+Click a provider and choose **Enter by Hand** under **Usage from** to enter or paste usage. QuotaBar reads `39% used` as 61% left and `39%` as 39% left. Review the result before you apply it.
 
 Codex reports banked resets. For Claude Code, add them by hand. Antigravity shows only the Gemini group and omits the separate Claude and GPT group. Its row also shows the email `agy` is signed in to, which can differ from the account used in other apps. The email is blurred until you click it. Click again to hide it, or turn off **Blur Account Email** in the gear menu to always show it.
+
+### Import Cursor, GitHub Copilot, or Gemini CLI
+
+Click **+** and choose a manual import preset. Paste one allowance at a time and check the preview before applying. Cursor and Copilot use a monthly window. Gemini CLI uses a daily window. Set the actual reset time in the reset field. Choose **Start New Month** or **Start New Day** to start a fresh allowance from now.
+
+| Preset | Where to look | Example input |
+|---|---|---|
+| Cursor | [Usage dashboard](https://cursor.com/dashboard?tab=usage) | `$8.50 / $20 used` |
+| GitHub Copilot | [AI credit usage](https://docs.github.com/en/copilot/how-tos/manage-and-track-spending/monitor-ai-usage) | `120 of 300 used` |
+| Gemini CLI | [Model statistics](https://geminicli.com/docs/cli/commands/) | `72% remaining` for one model |
+
+These presets use the figures you enter. Only Claude Code, Codex and Antigravity refresh automatically.
+
+### Insights and alerts
+
+Click a provider and choose **Insights & Alerts**. Turn on the bell to receive notifications. Each provider can alert at 50%, 20% or 10% left. The last two are selected initially. Only a drop across a selected threshold triggers an alert. **When available again** schedules a reminder when exhausted limits are expected to reset. If both limits are exhausted, the later reset wins. An unknown reset time prevents scheduling.
+
+- **Usage history** groups observed drops by local day or week. Switch between five-hour and weekly limits to read each separately. The first reading sets a baseline. Days without readings also show zero. A drop from 80% to 60% is 20 points. Totals can exceed 100 after refills. The app retains up to 63 days per provider.
+- **Start Session** measures changes for the selected provider until **End Session**. Refresh usage before starting and ending a session. All usage on that account counts, including other devices. Manual changes count too. The app cannot reconstruct activity between missed readings.
+- Enter a **monthly fee in USD** to divide it by the number of days with observed usage this calendar month. Clear the field to remove the fee. History follows the provider row, so add a separate row for each account.
+
+<img src="docs/notch-insights.png" width="480" alt="Daily usage, session consumption, low quota alerts and cost per active day">
+
+## Mac health
+
+Open **Guard** for CPU usage, memory usage and pressure, used and free space on your home volume, and download and upload rates over Ethernet and Wi-Fi. A dash means the reading is unavailable or waiting for a second sample. The storage warning defaults to 10 GB and can be changed or disabled. Available space includes storage macOS can reclaim.
+
+**Top Processes** groups helpers under their app and sorts by CPU or resident memory. Process CPU is per core and can exceed 100%. Shared memory can count toward more than one process. Battery cycles, estimated maximum capacity relative to design capacity, and time left on battery appear when macOS provides them.
+
+**Scan Developer Storage** checks standard Xcode cache, archive, simulator and Docker VM locations. It also finds `node_modules` under a project folder you choose. It lists estimated allocated sizes, including sparse disk images. Click a row to reveal it in Finder. The scan is read-only, can be cancelled, and keeps results in memory only.
 
 ## Keep your Mac awake
 
@@ -111,7 +139,7 @@ To update a source install, run `git pull --ff-only` and repeat `scripts/build-a
 
 ## First launch
 
-QuotaBar has no Dock icon. In v1.0.0, click the menu bar icon. In the source build, hover over the notch, click it, or press `⌃⌥Q`.
+QuotaBar has no Dock icon. Hover over the notch, click it, or press `⌃⌥Q`.
 
 If macOS blocks the app, check that the download came from the official release page. QuotaBar uses an ad hoc signature and lacks Apple notarization. If you trust the download, open System Settings, select **Privacy & Security**, and click **Open Anyway**. Keep system protections enabled.
 
@@ -129,9 +157,22 @@ If `agy` is not found, try `~/.gemini/bin/agy usage`.
 
 ### Notch or menu bar
 
-Click the gear and choose **Show QuotaBar In** to use the notch, a menu bar icon, or both. The icon shows the percentage left for the current pick; turn off **Show Percentage in Menu Bar** to show only the icon. Clicking it opens the same panel at the top center of that display.
+Click the gear and choose **Show QuotaBar In** to use the notch, a menu bar icon, or both. The icon shows the percentage left for the current pick; choose **Menu Bar Indicator → Off** to show only the icon. Clicking it opens the same panel at the top center of that display.
 
 If a crowded menu bar hides the icon, press the keyboard shortcut or open QuotaBar again from Applications.
+
+The gear menu also includes these display controls.
+
+- **Collapsed Notch** lets you choose each side independently. **Menu Bar Indicator** uses the same choices, including quota, reset timer, CPU, RAM, storage, battery, download or upload speed.
+- **Compact Mode** puts quota and reset times on one line per provider.
+- **Presentation Mode** hides provider details, readings and widgets and pauses quota reminders. Heat and battery safety alerts remain active. Select **Show QuotaBar** to exit.
+- **Desktop Widgets** shows movable Quota Left and Mac Health panels while QuotaBar runs. Quota Left shows the lower remaining percentage for each of the first three visible providers. These panels live on the desktop outside the macOS widget gallery.
+
+<img src="docs/notch-compact.png" width="480" alt="Compact Mode with both quota limits and reset times on one line per provider">
+
+### Software updates
+
+Use **Software Update → Check Now**, or opt in to daily checks. QuotaBar reads the public Homebrew cask from GitHub. **Install** runs Homebrew for managed installations. For direct installs in Applications, it downloads the release, checks the archive against the cask’s SHA-256, and verifies the app identifier, version and code signature before replacement. The signature is ad hoc. Quit and reopen to use the new version. Checks are off by default.
 
 ### Keyboard shortcut
 
@@ -139,11 +180,11 @@ If a crowded menu bar hides the icon, press the keyboard shortcut or open QuotaB
 
 ### Notch controls
 
-Click the gear on the right to turn on **Launch at Login**, toggle **Show Timer in Notch** for a narrower collapsed notch, or toggle **Blur Account Email**. Click the bell and allow notifications for five-hour resets, expiring banked resets, heat, and battery alerts.
+Click the gear on the right to turn on **Launch at Login** or toggle **Blur Account Email**. Click the bell and allow notifications for five-hour resets, expiring banked resets, heat, and battery alerts.
 
-To hide a provider, click it, open **Options**, and choose **Hide Provider**. To delete it, click the trash icon at the top. To track several Claude accounts, click `+`. Click it and open **Usage from** to see each `~/.claude-*` folder.
+To hide a provider, click it, open **Options**, and choose **Hide Provider**. To delete it, click the trash icon at the top. To track several Claude accounts, click `+`. Choose **Custom or Connected Provider** and open **Usage from** to see each `~/.claude-*` folder.
 
-QuotaBar uses the icons of installed Claude, ChatGPT, and Antigravity apps. A colored dot means QuotaBar couldn't find the app icon.
+QuotaBar uses the icons of installed Claude, ChatGPT, Cursor, and Antigravity apps. A colored dot means QuotaBar couldn't find the app icon.
 
 ### If a provider says "Not updating"
 
@@ -156,9 +197,9 @@ ln -s "$(command -v codex)" ~/.local/bin/codex
 
 ## Privacy and safety
 
-QuotaBar asks the provider tools for usage every five minutes, or every minute while the notch is open. These checks don't spend quota. The tools use your existing login and contact their own services. QuotaBar makes no network requests, collects no analytics, and never asks for, reads, or stores your tokens. The Antigravity email comes from the log of that usage check; QuotaBar deletes the log right away and keeps the email only in memory.
+QuotaBar asks the provider tools for usage every five minutes, or every minute while the notch is open. These checks don't spend quota. The tools use your existing login and contact their own services. QuotaBar contacts GitHub only for requested or enabled updates. It collects no analytics and never asks for, reads, or stores your tokens. The Antigravity email comes from the log of that usage check; QuotaBar deletes the log right away and keeps the email only in memory.
 
-QuotaBar saves your settings and usage in `~/Library/Application Support/QuotaBar/state.json`.
+QuotaBar saves your settings, usage history, latest session and optional monthly fees in `~/Library/Application Support/QuotaBar/state.json`.
 
 Only Lid-Closed Mode asks for administrator access. macOS prompts you for a password to run `pmset -a disablesleep 1` when you enable it and `pmset -a disablesleep 0` when you disable it.
 
@@ -196,14 +237,10 @@ Use `@ViewState` for compatibility with Apple's Command Line Tools. The macOS 27
 
 ## Publish a release
 
-1. Add `HOMEBREW_TAP_TOKEN` to the repository's GitHub Actions secrets. Grant the token read and write access to **Contents** only for `andreedyson/homebrew-tap`.
-2. Set the version in `scripts/build-app.sh`.
-3. Run **Test and release** manually on the branch. This tests the app on Apple silicon, builds the ZIP, and checks both a fresh Homebrew install and an upgrade from v1.0.0.
-4. Once the checks pass, tag the reviewed commit with the matching version, such as `v1.1.0`. Push the tag to publish the ZIP and SHA-256 checksum and update the Homebrew tap.
-
-If the tap update fails after publication, update the tap with the published checksum. Keep the original release files.
-
-After the first automated release, point the download badge at `https://github.com/andreedyson/quota-bar/releases/latest/download/QuotaBar-macos-arm64.zip` and remove the version number from the badge.
+1. Set the version and build number in `scripts/build-app.sh`. Add release notes in `docs/releases/vX.Y.Z.md`.
+2. Push the commit to `main` or run **Test and release** manually on the branch. The workflow runs the tests, builds the Apple silicon ZIP, then checks a fresh Homebrew install and an upgrade from v1.0.0.
+3. Once verification passes, tag the same commit with the matching version and push the tag. The workflow verifies the tag again and publishes the ZIP and SHA-256 checksum.
+4. For automatic Homebrew updates, configure `HOMEBREW_TAP_TOKEN` with **Contents** read and write access scoped to `andreedyson/homebrew-tap`. Without that secret, or if the tap update fails, download the published ZIP and checksum, verify them, and run `scripts/cask.sh X.Y.Z '' SHA256` with the published digest as the third argument instead of rebuilding the ZIP. Commit the generated cask to `Casks/quotabar.rb` in the tap.
 
 ### Check the download before announcing it
 

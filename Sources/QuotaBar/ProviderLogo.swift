@@ -50,6 +50,7 @@ struct ProviderLogo: View {
         case nil:
             // Entered by hand: go by the name.
             let name = provider.name.lowercased()
+            if provider.preset == .cursor { return ["com.todesktop.230313mzl4w4u92"] }
             if name.contains("claude") { return claude }
             if name.contains("codex") || name.contains("chatgpt") { return codex }
             return name.contains("antigravity") ? antigravity : []

@@ -7,9 +7,13 @@ final class AppStore {
     private(set) var now = Date()
     private(set) var state: AppState
     private(set) var saveError: String?
-    var expandedID: UUID?
+    var expandedID: UUID? {
+        didSet { if expandedID != oldValue { showsInsights = false } }
+    }
+    var showsInsights = false
 
-    @ObservationIgnored var onChange: () -> Void = {}
+    @ObservationIgnored var onChange: (AppState) -> Void = { _ in }
+    @ObservationIgnored private var baseline: AppState?
     @ObservationIgnored private let file: StateFile?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
@@ -73,10 +77,12 @@ final class AppStore {
         update(id) { $0.apply(usage, now: $1) }
     }
 
-    func addProvider() {
+    func addProvider(_ preset: UsagePreset? = nil) {
         let used = Set(providers.map(\.accent))
         let accent = ProviderAccent.allCases.first { !used.contains($0) } ?? .graphite
-        let provider = Provider(name: "New Provider", accent: accent, session: QuotaWindow(), weekly: QuotaWindow())
+        var provider = Provider(name: preset?.rawValue ?? "New Provider", accent: accent,
+                                session: preset == nil ? QuotaWindow() : nil, weekly: QuotaWindow())
+        provider.preset = preset
         mutate { $0.providers.append(provider) }
         expandedID = provider.id
     }
@@ -102,6 +108,7 @@ final class AppStore {
         var copy = state
         body(&copy)
         guard copy != state else { return }
+        if baseline == nil { baseline = state }
         state = copy
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in
@@ -115,12 +122,22 @@ final class AppStore {
     func flush() {
         pendingSave?.cancel()
         pendingSave = nil
+        let previous = baseline ?? state
+        baseline = nil
+        var next = state
+        for index in next.providers.indices {
+            let provider = next.providers[index]
+            if let old = previous.providers.first(where: { $0.id == provider.id }) {
+                next.providers[index].record(since: old, now: now)
+            }
+        }
+        if next != state { state = next }
         do {
             try file?.save(state)
             saveError = nil
         } catch {
             saveError = error.localizedDescription
         }
-        onChange()
+        onChange(previous)
     }
 }

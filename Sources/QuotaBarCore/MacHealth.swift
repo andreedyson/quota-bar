@@ -40,14 +40,14 @@ public enum MacHealth {
 
     /// Short notes that are only worth space when something is off.
     public static func notes(
-        thermal: ThermalLevel, busiest: BusyApp?, isMemoryCritical: Bool, freeDiskBytes: Int64?
+        thermal: ThermalLevel, busiest: BusyApp?, isMemoryCritical: Bool, freeDiskBytes: Int64?, warningBytes: Int64 = lowDiskBytes
     ) -> [String] {
         var notes: [String] = []
         if thermal >= .fair, let busiest, busiest.cpu >= 20 {
             notes.append("\(busiest.name) is using \(Int(busiest.cpu.rounded()))% CPU")
         }
         if isMemoryCritical { notes.append("Memory is full") }
-        if let freeDiskBytes, freeDiskBytes < lowDiskBytes {
+        if let freeDiskBytes, freeDiskBytes < warningBytes {
             notes.append("\(max(0, freeDiskBytes) / 1_000_000_000)\u{00A0}GB\u{00A0}disk\u{00A0}left")
         }
         return notes

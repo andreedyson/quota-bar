@@ -359,7 +359,7 @@ final class NotchController {
 
     /// Keep the notch open while typing in a text field, running an admin prompt, or browsing a menu.
     private var shouldStayOpen: Bool {
-        if isPasswordPromptUp || isDragging { return true }
+        if isPasswordPromptUp || isDragging || NSApp.modalWindow != nil { return true }
         if let responder = panel?.firstResponder, responder is NSTextView { return true }
         // If a SwiftUI Menu or NSPopUpButton is currently tracking, don't yank the panel away.
         if NSApp.windows.contains(where: { $0 != panel && $0.isVisible && $0.level.rawValue >= NSWindow.Level.popUpMenu.rawValue }) {

@@ -7,23 +7,26 @@ final class MenuBarIcon: NSObject {
     var onClick: (NSScreen?) -> Void = { _ in }
     private var item: NSStatusItem?
 
-    func update(store: AppStore, hasRisk: Bool) {
+    func update(store: AppStore, monitor: MacMonitor) {
         guard store.settings.placement.showsMenuBarIcon else {
             if let item { NSStatusBar.system.removeStatusItem(item) }
             item = nil
             return
         }
         let item = item ?? makeItem()
-        let percent = store.settings.showsPercentInMenuBar ? store.pickRemaining.map { "\(Int($0))%" } : nil
-        let sentence = hasRisk ? "Your Mac needs attention" : store.recommendation.sentence
+        let hidden = store.settings.presenting
+        let metric = hidden ? DisplayMetric.none : store.settings.menuMetric
+        let value = metric.value(store, monitor)
+        let risk = monitor.risk != nil
+        let sentence = risk ? "Your Mac needs attention" : hidden ? "Presentation mode" : store.recommendation.sentence
         guard let button = item.button else { return }
         button.image = NSImage(
-            systemSymbolName: hasRisk ? "exclamationmark.triangle.fill" : "gauge.with.dots.needle.67percent",
+            systemSymbolName: risk ? "exclamationmark.triangle.fill" : hidden ? "eye.slash" : metric.symbol,
             accessibilityDescription: "QuotaBar")
-        button.title = percent ?? ""
-        button.imagePosition = percent == nil ? .imageOnly : .imageLeading
-        button.toolTip = sentence
-        button.setAccessibilityLabel(["QuotaBar", percent.map { "\($0) left" }, sentence].compactMap { $0 }.joined(separator: ", "))
+        button.title = value
+        button.imagePosition = value.isEmpty ? .imageOnly : .imageLeading
+        button.toolTip = value.isEmpty ? sentence : "\(metric.rawValue) \(value) · \(sentence)"
+        button.setAccessibilityLabel("QuotaBar, \(button.toolTip ?? sentence)")
     }
 
     private func makeItem() -> NSStatusItem {

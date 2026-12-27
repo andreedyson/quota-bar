@@ -24,8 +24,10 @@ struct ProviderEditor: View {
                 actions
             }
             paceSummary
-            Hairline()
-            tickets
+            if provider.preset == nil {
+                Hairline()
+                tickets
+            }
         }
     }
 
@@ -42,10 +44,12 @@ struct ProviderEditor: View {
             if provider.session != nil {
                 Button("Start 5h Window") { update { $0.startSession(now: $1) } }
             }
-            Button("Use Banked Reset") { update { $0.popTicket(now: $1) } }
-                .disabled(provider.tickets.isEmpty)
+            if provider.preset == nil {
+                Button("Use Banked Reset") { update { $0.popTicket(now: $1) } }
+                    .disabled(provider.tickets.isEmpty)
+            }
             if provider.weekly != nil {
-                Button("Reset Weekly") { update { $0.resetWeekly(now: $1) } }
+                Button(provider.preset.map { "Start New " + $0.period } ?? "Reset Weekly") { update { $0.resetWeekly(now: $1) } }
             }
         }
         .buttonStyle(ChipButtonStyle(tint: provider.accent.color))
@@ -111,29 +115,39 @@ struct ProviderEditor: View {
         HStack(spacing: 6) {
             NameField(name: provider.name) { name in update { p, _ in p.name = name } }
             // Where the numbers come from is the first choice for a new provider, so it stays visible.
-            Picker("Usage from", selection: Binding(
-                get: { provider.source },
-                set: { source in
-                    sync.reset(provider.id)
-                    update { p, _ in p.source = source }
+            if let preset = provider.preset {
+                Text(preset.rawValue + " · manual").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+            } else {
+                Picker("Usage from", selection: Binding(
+                    get: { provider.source },
+                    set: { source in
+                        sync.reset(provider.id)
+                        update { p, _ in
+                            if source != nil && source != p.source {
+                                // Do not show the previous login's last reading as a new one.
+                                p.updatedAt = nil
+                            }
+                            p.source = source
+                        }
+                    }
+                )) {
+                    Text("Enter by Hand").tag(UsageSource?.none)
+                    ForEach(UsageSync.availableSources(including: provider.source), id: \.self) {
+                        Text($0.label).tag(UsageSource?.some($0))
+                    }
                 }
-            )) {
-                Text("Enter by Hand").tag(UsageSource?.none)
-                ForEach(UsageSync.availableSources(including: provider.source), id: \.self) {
-                    Text($0.label).tag(UsageSource?.some($0))
-                }
+                .pickerStyle(.menu)
+                .controlSize(.small)
+                .font(.system(size: 11))
+                .fixedSize()
             }
-            .pickerStyle(.menu)
-            .controlSize(.small)
-            .font(.system(size: 11))
-            .fixedSize()
             Menu {
                 Picker("Color", selection: Binding(
                     get: { provider.accent }, set: { accent in update { p, _ in p.accent = accent } }
                 )) {
                     ForEach(ProviderAccent.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
-                if provider.source == nil {
+                if provider.source == nil && provider.preset == nil {
                     Divider()
                     Toggle("Track 5-hour window", isOn: tracks(.session))
                         .disabled(provider.session != nil && provider.weekly == nil)
@@ -245,7 +259,7 @@ private struct WindowEditor: View {
         let remaining = window.effectiveRemaining(at: store.now)
         VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text(kind == .session ? "5-hour" : "Weekly")
+                Text(provider.label(kind))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .frame(width: 42, alignment: .leading)
                 Slider(
@@ -256,7 +270,7 @@ private struct WindowEditor: View {
                 )
                 .controlSize(.mini)
                 .tint(provider.accent.color)
-                .accessibilityLabel("\(provider.name) \(kind == .session ? "5-hour" : "weekly") percent left")
+                .accessibilityLabel("\(provider.name) \(provider.label(kind)) percent left")
                 Text("\(Int(remaining))% left")
                     .font(.system(size: 11, weight: .semibold)).monospacedDigit()
                     .frame(width: 58, alignment: .trailing)
@@ -277,7 +291,7 @@ private struct WindowEditor: View {
     private func nudge(_ title: String, _ body: @escaping (inout Provider, Date) -> Void) -> some View {
         Button(title) { withAnimation(.drawer) { store.update(provider.id, body) } }
             .buttonStyle(ChipButtonStyle())
-            .accessibilityLabel("Set \(kind == .session ? "5-hour" : "weekly") \(title)")
+            .accessibilityLabel("Set \(provider.label(kind)) \(title)")
     }
 }
 
@@ -342,11 +356,11 @@ private struct PasteField: View {
     @ViewState private var text = ""
 
     var body: some View {
-        let parsed = UsageParser.parse(
+        let parsed = provider.preset?.parse(text, now: store.now) ?? UsageParser.parse(
             text, fallback: provider.session == nil ? .weekly : .session, now: store.now)
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                TextField("Paste usage, e.g. 39% 5h resets in 2h 15m", text: $text)
+                TextField(provider.preset?.hint ?? "Paste usage, e.g. 39% 5h resets in 2h 15m", text: $text)
                     .quietField()
                     .onSubmit { apply(parsed) }
                 if text.isEmpty {
@@ -383,7 +397,7 @@ private struct PasteField: View {
                 window.remaining.map { "\(Int($0.rounded()))% left" },
                 window.resetsAt.map { "resets in \(TimeText.compact($0.timeIntervalSince(store.now)))" },
             ].compactMap { $0 }
-            return "\(kind == .session ? "5h" : "Week"): \(values.joined(separator: ", "))"
+            return "\(provider.label(kind)): \(values.joined(separator: ", "))"
         }
         if usage.ticketCount != nil || usage.ticketExpiresAt != nil {
             let expiry = usage.ticketExpiresAt.map { ", expires in \(TimeText.compact($0.timeIntervalSince(store.now)))" }

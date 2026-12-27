@@ -29,7 +29,7 @@ extension Provider {
         guard let window = self[kind] else { return }
         var next: Date?
         if kind == .weekly, var date = window.resetsAt {
-            while date <= now { date += WindowKind.weekly.duration }
+            while date <= now { date = nextPlanReset(after: date) }
             next = date
         }
         self[kind] = QuotaWindow(remaining: 100, resetsAt: next)
@@ -59,7 +59,7 @@ extension Provider {
 
     public mutating func resetWeekly(now: Date) {
         guard weekly != nil else { return }
-        weekly = QuotaWindow(remaining: 100, resetsAt: now + WindowKind.weekly.duration)
+        weekly = QuotaWindow(remaining: 100, resetsAt: nextPlanReset(after: now))
         updatedAt = now
     }
 

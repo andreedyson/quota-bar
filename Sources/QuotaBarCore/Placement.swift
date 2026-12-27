@@ -1,5 +1,10 @@
 import Foundation
 
+public enum DisplayMetric: String, Codable, CaseIterable, Sendable {
+    case quota = "Quota Left", timer = "Reset Timer", cpu = "CPU", ram = "RAM", disk = "Storage Used"
+    case battery = "Battery", down = "Download", up = "Upload", none = "Off"
+}
+
 /// Where QuotaBar lives while its panel is closed.
 public enum AppPlacement: String, Codable, CaseIterable, Sendable {
     case notch, menuBar, both

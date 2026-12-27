@@ -20,7 +20,12 @@ struct NotchRootView: View {
     /// Symmetrical wing width around the physical camera notch when collapsed.
     /// Kept tight so app menus (left) and menu bar icons (right) remain accessible.
     private var closedWingWidth: CGFloat {
-        store.settings.showsTimerInMenuBar && store.menuBarDeadline != nil ? 56 : 46
+        if store.settings.presenting { return 38 }
+        let left = store.settings.notchMetric
+        let right = store.settings.notchDetail
+        if left == .quota && (right == .none || (right == .timer && store.menuBarDeadline == nil)) { return 46 }
+        if left == .quota && right == .timer { return 56 }
+        return 66
     }
 
     private var closedTotalWidth: CGFloat {
@@ -38,6 +43,7 @@ struct NotchRootView: View {
 
     private var activeAccent: Color {
         if monitor.risk != nil { return .danger }
+        if store.settings.presenting { return .white }
         if store.recommendation.kind == .wait || store.recommendation.kind == .setUp {
             return monitor.isSoftAwake ? .awake : .white.opacity(0.6)
         }
@@ -113,45 +119,25 @@ struct NotchRootView: View {
     // MARK: - Closed Notch (Flanking the Physical Camera)
 
     private var closedContent: some View {
-        let pick = store.recommendation
-        let remaining = store.pickRemaining
-
+        let settings = store.settings
         return HStack(spacing: 0) {
             HStack(spacing: 4) {
-                if let remaining, let provider = recommendedProvider {
-                    MicroRing(progress: remaining / 100, color: provider.accent.color, size: 12, lineWidth: 2)
-                    Text("\(Int(remaining))%")
-                        .font(.system(size: 11, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                if settings.presenting {
+                    Image(systemName: "eye.slash")
                 } else {
-                    Image(systemName: symbol(pick.kind))
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(activeAccent)
-                    Text(pick.kind == .wait ? "Wait" : "Quota")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
+                    metricView(settings.notchMetric)
                 }
             }
             .padding(.leading, 5)
             .padding(.trailing, 4)
             .frame(width: closedWingWidth, alignment: .trailing)
 
-            Color.clear
-                .frame(width: controller.geometry.hardwareNotchWidth)
+            Color.clear.frame(width: controller.geometry.hardwareNotchWidth)
 
             HStack(spacing: 4) {
-                if store.settings.showsTimerInMenuBar,
-                   let deadline = store.menuBarDeadline {
-                    Text(TimeText.compact(deadline.timeIntervalSince(store.now)))
-                        .font(.system(size: 10.5, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.9))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                if !settings.presenting && settings.notchDetail != .none &&
+                   (settings.notchDetail != .timer || store.menuBarDeadline != nil) {
+                    metricView(settings.notchDetail)
                 } else if !monitor.isAwake && monitor.risk == nil {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8.5, weight: .semibold))
@@ -176,17 +162,50 @@ struct NotchRootView: View {
         .frame(height: max(32, controller.geometry.hardwareNotchHeight))
     }
 
+    @ViewBuilder private func metricView(_ metric: DisplayMetric) -> some View {
+        if metric != .none {
+            HStack(spacing: 4) {
+                if metric == .quota, let remaining = store.pickRemaining, let provider = recommendedProvider {
+                    MicroRing(progress: remaining / 100, color: provider.accent.color, size: 12, lineWidth: 2)
+                } else if metric != .timer {
+                    Image(systemName: metric.symbol).foregroundStyle(.secondary)
+                }
+                Text(metric.value(store, monitor, short: true)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.78)
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(metric.rawValue) \(metric.value(store, monitor))")
+        }
+    }
+
     // MARK: - Expanded Notch
 
     private var expandedContent: some View {
         VStack(spacing: 0) {
             topWingBar
             VStack(alignment: .leading, spacing: 11) {
-                notices
-                if controller.activeTab == .quotas {
-                    quotasBody
+                if store.settings.presenting {
+                    if let risk = monitor.risk { RiskBanner(risk: risk) }
+                    HStack {
+                        Label("Presentation Mode", systemImage: "eye.slash").font(.system(size: 13, weight: .semibold))
+                        Spacer()
+                        if monitor.isSleepDisabled { Pill(text: "Won't sleep", color: .warning) }
+                        Button("Show QuotaBar") { setPresentation(false) }.buttonStyle(ChipButtonStyle())
+                    }
                 } else {
-                    GuardPanel(store: store, monitor: monitor)
+                    notices
+                    if controller.activeTab == .quotas {
+                        quotasBody
+                    } else {
+                        ScrollView {
+                            GuardPanel(store: store, monitor: monitor)
+                                .padding(.vertical, 1)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .frame(maxHeight: controller.geometry.expandedCanvasHeight - 100)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             .padding(.horizontal, topEarRadius + 16)
@@ -213,24 +232,28 @@ struct NotchRootView: View {
 
             // Right wing: clean borderless utility glyphs
             HStack(spacing: 4) {
-                Button {
-                    withAnimation(.drawer) {
-                        controller.activeTab = .quotas
-                        store.addProvider()
+                Menu {
+                    Button("Custom or Connected Provider") { addProvider(nil) }
+                    Divider()
+                    Section("Import Usage Manually") {
+                        ForEach(UsagePreset.allCases, id: \.self) { preset in
+                            Button(preset.rawValue) { addProvider(preset) }
+                        }
                     }
                 } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus").font(.system(size: 12)).frame(width: 24, height: 24)
                 }
-                .buttonStyle(NotchIconButtonStyle())
+                .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).fixedSize()
                 .help("Add Provider")
                 .accessibilityLabel("Add Provider")
+                .disabled(store.settings.presenting)
 
                 Button { toggleNotifications() } label: {
                     Image(systemName: store.settings.notificationsEnabled ? "bell.fill" : "bell.slash")
                 }
                 .buttonStyle(NotchIconButtonStyle(tint: store.settings.notificationsEnabled ? .white : nil))
                 .help(store.settings.notificationsEnabled
-                    ? "Notifications are on: 5h resets, expiring banked resets, heat and low battery while awake"
+                    ? "Notifications are on for quota, resets, heat and battery"
                     : "Notifications are off, including heat and low battery alerts")
                 .accessibilityLabel("Notifications")
 
@@ -239,10 +262,16 @@ struct NotchRootView: View {
                         get: { launchAtLogin },
                         set: { toggleLaunchAtLogin($0) }
                     ))
-                    Toggle("Show Timer in Notch", isOn: Binding(
-                        get: { store.settings.showsTimerInMenuBar },
-                        set: { store.settings.showsTimerInMenuBar = $0 }
-                    ))
+                    Toggle("Presentation Mode", isOn: Binding(get: { store.settings.presenting }, set: setPresentation))
+                    Toggle("Compact Mode", isOn: setting(\.compact))
+                    Menu("Desktop Widgets") {
+                        Toggle("Quota Left", isOn: setting(\.quotaWidget))
+                        Toggle("Mac Health", isOn: setting(\.healthWidget))
+                    }
+                    Menu("Collapsed Notch") {
+                        metricPicker("Left Side", \.notchMetric)
+                        metricPicker("Right Side", \.notchDetail)
+                    }
                     Toggle("Blur Account Email", isOn: Binding(
                         get: { store.settings.blursAccountEmail },
                         set: { store.settings.blursAccountEmail = $0 }
@@ -255,11 +284,9 @@ struct NotchRootView: View {
                         ForEach(AppPlacement.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     if store.settings.placement.showsMenuBarIcon {
-                        Toggle("Show Percentage in Menu Bar", isOn: Binding(
-                            get: { store.settings.showsPercentInMenuBar },
-                            set: { store.settings.showsPercentInMenuBar = $0 }
-                        ))
+                        metricPicker("Menu Bar Indicator", \.menuMetric)
                     }
+                    UpdateMenu(store: store)
                     Picker("Keyboard Shortcut", selection: Binding(
                         get: { store.settings.shortcut },
                         set: { store.settings.shortcut = $0 }
@@ -293,10 +320,27 @@ struct NotchRootView: View {
         .frame(height: wingHeight)
     }
 
+    private func setPresentation(_ enabled: Bool) {
+        store.expandedID = nil
+        store.settings.presenting = enabled
+        store.flush()
+    }
+
+    private func setting<T>(_ key: WritableKeyPath<AppSettings, T>) -> Binding<T> {
+        Binding(get: { store.settings[keyPath: key] }, set: { store.settings[keyPath: key] = $0 })
+    }
+
+    private func metricPicker(_ title: String, _ key: WritableKeyPath<AppSettings, DisplayMetric>) -> some View {
+        Picker(title, selection: setting(key)) {
+            ForEach(DisplayMetric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.menu)
+    }
+
     private func tabButton(_ tab: NotchTab) -> some View {
         let isSelected = controller.activeTab == tab
+        let lowDisk = (monitor.disk?.free ?? .max) < Int64(store.settings.diskWarningGB) * 1_000_000_000
         let guardDotColor: Color? = tab == .macGuard
-            ? (monitor.risk != nil ? .danger : monitor.isSleepDisabled ? .warning : monitor.isSoftAwake ? .awake : nil)
+            ? (monitor.risk != nil ? .danger : (monitor.isSleepDisabled || lowDisk) ? .warning : monitor.isSoftAwake ? .awake : nil)
             : nil
 
         return Button {
@@ -334,8 +378,12 @@ struct NotchRootView: View {
            let provider = store.providers.first(where: { $0.id == expandedID }) {
             focusedEditor(for: provider)
         } else {
-            NotchBurnBanner(store: store, sync: sync)
-            Hairline()
+            if !store.settings.compact {
+                NotchBurnBanner(store: store, sync: sync)
+                Hairline()
+            } else if let risk = monitor.risk {
+                RiskBanner(risk: risk)
+            }
 
             let enabled = store.state.visibleProviders
             let hidden = store.providers.filter { !$0.isEnabled }
@@ -379,8 +427,12 @@ struct NotchRootView: View {
                 }
             }
 
-            CompactGuardDock(store: store, monitor: monitor) {
-                withAnimation(.drawer) { controller.activeTab = .macGuard }
+            if !store.settings.compact {
+                CompactGuardDock(store: store, monitor: monitor) {
+                    withAnimation(.drawer) { controller.activeTab = .macGuard }
+                }
+            } else if monitor.isSleepDisabled {
+                Pill(text: "Lid-Closed On", symbol: "exclamationmark.triangle.fill", color: .warning)
             }
         }
     }
@@ -404,6 +456,13 @@ struct NotchRootView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer()
+                Picker("Provider view", selection: Binding(
+                    get: { store.showsInsights }, set: { store.showsInsights = $0 }
+                )) {
+                    Text("Usage").tag(false)
+                    Text("Insights & Alerts").tag(true)
+                }
+                .labelsHidden().pickerStyle(.segmented).controlSize(.small).fixedSize()
                 DeleteProviderButton(store: store, provider: provider)
                     .id(provider.id)
             }
@@ -411,12 +470,19 @@ struct NotchRootView: View {
             Hairline()
 
             ScrollView {
-                ProviderEditor(store: store, sync: sync, provider: provider)
-                    .padding(.vertical, 2)
+                Group {
+                    if store.showsInsights {
+                        ProviderInsights(store: store, provider: provider)
+                    } else {
+                        ProviderEditor(store: store, sync: sync, provider: provider)
+                    }
+                }
+                .id(provider.id)
+                .padding(.vertical, 2)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.never)
-            .frame(maxHeight: 440)
+            .frame(maxHeight: min(440, controller.geometry.expandedCanvasHeight - 148))
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -424,6 +490,24 @@ struct NotchRootView: View {
 
     @ViewBuilder
     private var notices: some View {
+        if let release = Updates.shared.release, Updates.shared.status == nil {
+            HStack {
+                Text("QuotaBar \(release.version) is available").font(.system(size: 11))
+                Spacer()
+                Button("Later") { Updates.shared.dismiss() }.buttonStyle(ChipButtonStyle())
+                Button("Install") { Updates.shared.install(release) }
+                    .buttonStyle(ChipButtonStyle()).disabled(Updates.shared.busy)
+            }
+        }
+        if let status = Updates.shared.status {
+            HStack {
+                Text(status).font(.system(size: 11))
+                Spacer()
+                if !Updates.shared.busy {
+                    Button("OK") { Updates.shared.dismiss() }.buttonStyle(ChipButtonStyle())
+                }
+            }
+        }
         if isDenied {
             noticeText("Allow QuotaBar in System Settings › Notifications first.", color: .warning)
         }
@@ -456,16 +540,6 @@ struct NotchRootView: View {
 
     // MARK: - Helpers
 
-    private func symbol(_ kind: Recommendation.Kind) -> String {
-        switch kind {
-        case .useTicket: "ticket.fill"
-        case .burnWindow: "flame.fill"
-        case .useHealthy: "arrow.right.circle.fill"
-        case .wait: "cup.and.saucer.fill"
-        case .setUp: "square.and.pencil"
-        }
-    }
-
     private func syncLoginStatus() {
         launchAtLogin = LoginItem.isEnabled
         loginNeedsApproval = LoginItem.needsApproval
@@ -474,6 +548,13 @@ struct NotchRootView: View {
     private func toggleLaunchAtLogin(_ enable: Bool) {
         loginError = LoginItem.setEnabled(enable)
         syncLoginStatus()
+    }
+
+    private func addProvider(_ preset: UsagePreset?) {
+        withAnimation(.drawer) {
+            controller.activeTab = .quotas
+            store.addProvider(preset)
+        }
     }
 
     private func toggleNotifications() {
