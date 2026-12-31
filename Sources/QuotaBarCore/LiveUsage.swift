@@ -48,10 +48,10 @@ public enum LiveUsageParser {
         struct Reply: Decodable { var result: String? }
         guard let text = try? JSONDecoder().decode(Reply.self, from: data).result else { throw LiveUsageError.failed }
         var usage = LiveUsage()
-        for line in text.split(separator: "\n").map({ $0.lowercased() }) {
-            if usage.session == nil, line.hasPrefix("current session") {
+        for line in text.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }) {
+            if usage.session == nil, line.hasPrefix("current session:") {
                 usage.session = claudeWindow(line, .session, now: now)
-            } else if usage.weekly == nil, line.hasPrefix("current week (all models)") {
+            } else if usage.weekly == nil, line.hasPrefix("current week (all models):") {
                 usage.weekly = claudeWindow(line, .weekly, now: now)
             }
         }
@@ -60,14 +60,24 @@ public enum LiveUsageParser {
     }
 
     private static func claudeWindow(_ line: String, _ kind: WindowKind, now: Date) -> QuotaWindow? {
-        guard let percent = line.firstMatch(of: #/(\d+(?:\.\d+)?)% used/#), let used = Double(percent.1) else { return nil }
+        // The plan name alone does not establish a session. Only accept a measured
+        // allowance, never a percentage in a note after "unlimited" or "not active".
+        guard let percent = line.firstMatch(of: #/^[^:]+:\s*(\d+(?:\.\d+)?)% used\b/#),
+              let used = Double(percent.1), used <= 100 else { return nil }
+        if kind == .session, let duration = line.firstMatch(of: #/\bof\s+(\d+(?:\.\d+)?)\s*([a-z]+)\b/#),
+           Double(duration.1) != 5 || !["h", "hr", "hrs", "hour", "hours"].contains(String(duration.2)) {
+            return nil
+        }
         var reset: Date?
         if let match = line.firstMatch(of: #/resets (.+?)(?: \(([^)]+)\))?$/#) {
             var calendar = Calendar(identifier: .gregorian)
-            if let zone = match.2, let timeZone = timeZone(String(zone)) { calendar.timeZone = timeZone }
+            if let zone = match.2 {
+                guard let timeZone = timeZone(String(zone)) else { return QuotaWindow(remaining: 100 - used) }
+                calendar.timeZone = timeZone
+            }
             reset = ResetTimeParser.parse(String(match.1), now: now, calendar: calendar)
             // A moment that has just passed is read as next year's date.
-            if let date = reset, date.timeIntervalSince(now) > kind.duration + 86400 { reset = nil }
+            if let date = reset, date.timeIntervalSince(now) > kind.duration + 60 { reset = nil }
         }
         return QuotaWindow(remaining: 100 - used, resetsAt: reset)
     }
@@ -79,8 +89,8 @@ public enum LiveUsageParser {
     /// One JSON line answering `account/rateLimits/read` from `codex app-server`.
     public static func codex(_ data: Data) throws -> LiveUsage {
         struct Reply: Decodable { var result: Result? }
-        struct Result: Decodable { var rateLimits: Limits; var rateLimitResetCredits: Credits? }
-        struct Limits: Decodable { var primary: Window?; var secondary: Window? }
+        struct Result: Decodable { var rateLimits: Limits?; var rateLimitsByLimitId: [String: Limits]?; var rateLimitResetCredits: Credits? }
+        struct Limits: Decodable { var planType: String?; var primary: Window?; var secondary: Window? }
         struct Window: Decodable { var usedPercent: Double; var windowDurationMins: Int?; var resetsAt: Double? }
         struct Credits: Decodable { var availableCount: Int?; var credits: [Credit]? }
         struct Credit: Decodable { var status: String?; var expiresAt: Double? }
@@ -88,11 +98,18 @@ public enum LiveUsageParser {
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data) else { throw LiveUsageError.failed }
         guard let result = reply.result else { throw LiveUsageError.noUsage }
         var usage = LiveUsage()
-        for window in [result.rateLimits.primary, result.rateLimits.secondary].compactMap({ $0 }) {
+        guard let limits = result.rateLimitsByLimitId?["codex"] ?? result.rateLimits else { throw LiveUsageError.noUsage }
+        let plan = (limits.planType ?? result.rateLimits?.planType ?? "").lowercased()
+        let weeklyOnly = ["prolite", "pro", "promax", "pro_100", "pro_200", "pro_500", "business_premium"].contains(plan)
+        for window in [limits.primary, limits.secondary].compactMap({ $0 }) {
             let value = QuotaWindow(
                 remaining: 100 - window.usedPercent, resetsAt: window.resetsAt.map(Date.init(timeIntervalSince1970:)))
             // Some plans only have a weekly window, so the position says nothing.
-            if (window.windowDurationMins ?? 300) <= 1440 { usage.session = value } else { usage.weekly = value }
+            switch window.windowDurationMins {
+            case 300 where !weeklyOnly: usage.session = value
+            case 10080: usage.weekly = value
+            default: continue // Unknown or daily windows are neither 5-hour nor weekly.
+            }
         }
         guard usage.session != nil || usage.weekly != nil else { throw LiveUsageError.noUsage }
         if let credits = result.rateLimitResetCredits {

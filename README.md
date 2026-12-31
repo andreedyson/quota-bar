@@ -2,16 +2,17 @@
 
 # QuotaBar
 
-Track AI quotas and resets, measure coding sessions, and check your Mac’s health from the notch or menu bar.
+Track AI quotas and resets from the Mac menu bar or the Windows system tray.
 
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-333333?style=flat-square)
+![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%2F11_x64-0078D4?style=flat-square)
 ![Swift 6](https://img.shields.io/badge/Swift-6.0%2B-F05138?style=flat-square&logo=swift&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
 [![Download QuotaBar for Apple silicon](https://img.shields.io/badge/Download-macOS_ARM64_ZIP-167347?style=for-the-badge)](https://github.com/andreedyson/quota-bar/releases/latest/download/QuotaBar-macos-arm64.zip)
 
-[What’s new in v1.2.0](docs/releases/v1.2.0.md) · [Install or upgrade](#set-it-up) · [Mac health](#mac-health) · [Insights and alerts](#insights-and-alerts)
+[Upcoming v1.3.0](docs/releases/v1.3.0.md) · [Automatic setup](#automatic-setup) · [Windows edition](#windows-edition) · [Install or upgrade](#set-it-up) · [Mac health](#mac-health) · [Insights and alerts](#insights-and-alerts)
 
 <br />
 
@@ -27,9 +28,35 @@ Track AI quotas and resets, measure coding sessions, and check your Mac’s heal
 
 ---
 
-## Read your quota
+The download above is the latest published Mac release. The following guide covers the current source on `main`, including changes planned for v1.3.0.
 
-By default, the left side of the notch shows how much quota you have left. The right side shows the next reset and whether QuotaBar is keeping your Mac awake. The collapsed notch hugs the camera cutout tightly to leave room for your app menus and menu bar icons; choose **Collapsed Notch → Right Side → Off** in the gear menu for even more space. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it. You can also press `⌃⌥Q` in any app to open or close it.
+## Automatic setup
+
+On first launch, QuotaBar looks for Codex, Claude Code and Antigravity (`agy`) and requests usage from their local command-line tools. Each tool needs its own signed-in session with access to quota data. QuotaBar does not read browser cookies, passwords or billing records. A paid subscription in a browser alone does not connect an account.
+
+On Mac, open the panel and select **Check again** after signing in. On Windows, use the refresh arrow or **Perbarui**. Missing services are checked again every five minutes. If you remove a Windows service, add it again with the **+** button. Cursor, GitHub Copilot and Gemini CLI use manual entry.
+
+QuotaBar uses the limits each tool reports. Codex Pro 100, 200 and 500 show only the weekly allowance. Claude Pro and Max show a five-hour session when Claude Code reports one. If a reset time is missing, QuotaBar leaves that countdown blank or marks it unavailable.
+
+## Windows edition
+
+The Indonesian edition for Windows 10/11 x64 runs from a standalone ZIP. Extract it and open **QuotaBar.exe**. Services with readable quotas appear automatically. Click the tray icon to reopen the dashboard. Right-click it and choose **Keluar** to quit. See the [Indonesian guide](Windows/MULAI-DI-SINI.txt).
+
+Use **+** to add a service, the circular arrow to refresh, and the provider row to edit or remove it. If discovery finds nothing, check that the tools run in Windows outside WSL. Restart QuotaBar after changing your Windows PATH.
+
+Windows starts in dark mode. Select the sun or moon icon to change the saved theme. Provider icons are embedded from [Lobe Icons](https://github.com/lobehub/lobe-icons) v2.13.0 with the [license](Windows/Logos/LICENSE.txt).
+
+Windows includes manual percentages, local reset countdowns, low-quota alerts and automatic Windows CLI sync for Codex, Claude Code and Antigravity. Each manual row tracks one period. The notch, Guard, session history, advanced imports and automatic updates described below are Mac features.
+
+To make a distribution ZIP, install the .NET 10 SDK and Python 3.10+ and run `python3 scripts/package-windows.py` (or `py scripts/package-windows.py` on Windows). The ZIP and SHA-256 file go into `build/`. The public Mac release workflow does not publish this edition. The package is unsigned and includes the existing MIT license.
+
+Before distribution, test the extracted executable on Windows, including display scaling, saving and reopening a manual card, background sync with signed-in tools, alerts, and quitting from the tray.
+
+## Read your quota on Mac
+
+By default, the left side of the notch shows how much quota you have left. The right side shows the selected recommendation’s deadline and whether QuotaBar is keeping your Mac awake. The collapsed notch hugs the camera cutout tightly to leave room for your app menus and menu bar icons; choose **Collapsed Notch → Right Side → Off** in the gear menu for even more space. Hover over the notch or click it to see your five-hour and weekly limits. Click outside the panel or press `Esc` to close it. You can also press `⌃⌥Q` in any app to open or close it.
+
+QuotaBar never substitutes another provider’s reset when the selected one has no deadline.
 
 Each bar shows the percentage left and turns red at 10% or less. A dimmed five-hour bar means the week is used up. The tick marks how much you would have left at an even pace. If the bar falls short of the tick, QuotaBar estimates when you'll run out and how much you can use per hour or day until the reset. It averages usage since the window opened, so a warning after an early burst can disappear later.
 
@@ -107,7 +134,7 @@ Guard shows the thermal state, chip and battery temperatures, and system load. I
 
 ## Set it up
 
-QuotaBar requires an Apple silicon Mac with macOS 15 or later.
+The Mac edition requires an Apple silicon Mac with macOS 15 or later.
 
 ### Homebrew
 
@@ -149,7 +176,7 @@ For automatic quota updates, install the provider's command-line tool and sign i
 
 | Provider | Check | It works if you see |
 |---|---|---|
-| Claude Code | `claude -p "/usage"` | `Current session: …% used` |
+| Claude Code | `claude -p "/usage"` | `Current session` or `Current week (all models)` with a usage percentage |
 | Codex | `codex login status` | `Logged in using ChatGPT` |
 | Antigravity | `agy usage` | `Weekly Limit Remaining` |
 
@@ -199,13 +226,19 @@ ln -s "$(command -v codex)" ~/.local/bin/codex
 
 QuotaBar asks the provider tools for usage every five minutes, or every minute while the notch is open. These checks don't spend quota. The tools use your existing login and contact their own services. QuotaBar contacts GitHub only for requested or enabled updates. It collects no analytics and never asks for, reads, or stores your tokens. The Antigravity email comes from the log of that usage check; QuotaBar deletes the log right away and keeps the email only in memory.
 
-QuotaBar saves your settings, usage history, latest session and optional monthly fees in `~/Library/Application Support/QuotaBar/state.json`.
+On Windows, `%LOCALAPPDATA%\QuotaBar` stores services, readings and removal preferences in `quota.json` and the display theme in `theme.txt`.
+
+On Mac, QuotaBar saves your settings, usage history, latest session and optional monthly fees in `~/Library/Application Support/QuotaBar/state.json`.
 
 Only Lid-Closed Mode asks for administrator access. macOS prompts you for a password to run `pmset -a disablesleep 1` when you enable it and `pmset -a disablesleep 0` when you disable it.
 
 QuotaBar is an independent project. Anthropic, OpenAI, and Google have no affiliation with it and do not endorse it. Use it for your own accounts and check each provider's current terms.
 
 ## Uninstall
+
+**Windows** — Right-click the tray icon, choose **Keluar**, then delete the extracted folder. To erase saved data as well, delete `%LOCALAPPDATA%\QuotaBar`.
+
+### Mac
 
 In Guard, turn off **Lid-Closed Mode**. If you already removed QuotaBar with this setting on, run `sudo pmset -a disablesleep 0` to restore sleep.
 
@@ -217,6 +250,12 @@ Disable **Launch at Login** if you enabled it, then quit QuotaBar.
 Both methods keep your settings. To delete them, choose **Go to Folder** from Finder's **Go** menu and move `~/Library/Application Support/QuotaBar` to the Trash. Homebrew users can remove the app, preferences, and data in one step with `brew uninstall --cask --zap quotabar`.
 
 ## Development
+
+### Windows
+
+Run `dotnet run --project Tests/Windows` with .NET 10 to check quota parsing, discovery and state compatibility. The [Windows workflow](.github/workflows/windows.yml) builds the ZIP and launches the extracted application on a Windows runner. Its `windows-previews` artifact contains empty and connected screenshots made with sample data. It does not upload the executable.
+
+### Mac
 
 ```sh
 swift test                 # parsers, recommendation engine, pace, state changes
@@ -235,7 +274,7 @@ Omit `--no-logos` to include icons. Use `--open` on a normal launch to expand th
 
 Use `@ViewState` for compatibility with Apple's Command Line Tools. The macOS 27 SDK implements `@State` as a macro that requires full Xcode. See `Theme.swift`.
 
-## Publish a release
+## Publish a Mac release
 
 1. Set the version and build number in `scripts/build-app.sh`. Add release notes in `docs/releases/vX.Y.Z.md`.
 2. Push the commit to `main` or run **Test and release** manually on the branch. The workflow runs the tests, builds the Apple silicon ZIP, then checks a fresh Homebrew install and an upgrade from v1.0.0.

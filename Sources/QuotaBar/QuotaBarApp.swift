@@ -108,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyDisplaySettings()
         schedule(every: 5)
 
-        if CommandLine.arguments.contains("--open") {
+        if store.isFirstLaunch || CommandLine.arguments.contains("--open") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                 self?.notch.open(activate: true)
             }

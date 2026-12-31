@@ -17,6 +17,11 @@ final class AppStore {
     @ObservationIgnored private let file: StateFile?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
+    var isFirstLaunch: Bool {
+        guard let file else { return false }
+        return !FileManager.default.fileExists(atPath: file.url.path)
+    }
+
     init(file: StateFile?) {
         self.file = file
         state = file?.load() ?? .defaults
@@ -50,10 +55,9 @@ final class AppStore {
         providers.filter(\.isEnabled).compactMap(\.session?.resetsAt).filter { $0 > now }.min()
     }
 
-    /// What the menu bar counts down to: the recommendation's own deadline, else the next 5h reset.
+    /// Never pair one provider's percentage with another provider's reset.
     var menuBarDeadline: Date? {
-        let date = recommendation.deadline ?? nextSessionReset
-        return date.flatMap { $0 > now ? $0 : nil }
+        recommendation.deadline.flatMap { $0 > now ? $0 : nil }
     }
 
     func tick() {

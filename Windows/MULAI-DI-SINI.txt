@@ -1,0 +1,46 @@
+QuotaBar untuk Windows 10 dan 11 • 64-bit (x64)
+
+1. Klik kanan berkas ZIP dan pilih Extract All / Ekstrak Semua.
+2. Buka folder hasil ekstraksi, lalu klik dua kali QuotaBar.exe.
+   Aplikasi sudah menyertakan .NET. Tidak perlu instalasi terpisah.
+3. Tunggu sebentar. Layanan yang sudah masuk dan bisa melaporkan
+   kuota akan muncul otomatis. Jika belum ada, masuk lewat CLI
+   Windows lalu klik Perbarui. Login di browser saja belum cukup.
+4. Untuk memasukkan kuota sendiri, klik ikon +, pilih Manual,
+   isi nama layanan, pilih periode, lalu isi sisa kuota. Contoh: 61% atau 39% used.
+   Keduanya berarti sisa kuota 61%. Centang waktu reset jika diketahui.
+5. Klik Simpan. Klik baris layanan untuk mengubah atau menghapusnya.
+
+Tampilan
+Gunakan ikon matahari atau bulan di kanan atas untuk mengganti tema.
+QuotaBar mengingat pilihanmu. Logo layanan tersedia tanpa koneksi internet.
+
+Sinkronisasi otomatis
+QuotaBar memeriksa Codex, Claude Code, dan Antigravity jika CLI
+sudah terpasang di Windows dan kamu sudah masuk ke akunmu. Instalasi
+di WSL saja tidak cukup. QuotaBar menjalankan perintah lokal codex,
+claude, atau agy. Antigravity menampilkan grup Gemini.
+Pencarian diulang setiap lima menit. Layanan yang kamu hapus tidak
+akan muncul otomatis. Gunakan ikon + untuk menghubungkannya lagi.
+Jika gagal, cek login dan PATH, lalu buka ulang QuotaBar. Kamu juga
+bisa menggunakan mode Manual. Jangan masukkan kata sandi atau API key.
+
+Membaca kuota
+Untuk Pro 100, 200, dan 500, Codex hanya menampilkan batas mingguan.
+Claude Pro dan Max menampilkan batas 5 jam jika dilaporkan Claude Code.
+Jika ada dua batas, angka yang lebih kecil menentukan sisa kuota.
+Waktu mengikuti zona waktu Windows. Setelah reset, perbarui angka
+manual sesuai dasbor layanan. Ikon panah melingkar hanya mengambil data otomatis.
+Sinkronisasi berjalan tiap menit saat jendela terbuka dan tiap lima
+menit saat tersembunyi. Notifikasi muncul saat sisa kuota turun
+melewati batas 20% atau 10%, jika notifikasi Windows diizinkan.
+
+Menutup dan memperbarui
+Tombol X menyembunyikan jendela. Klik ikon QuotaBar di dekat jam
+(cek juga menu ^) untuk membukanya. Klik kanan ikon dan pilih Keluar
+sebelum mengganti aplikasi dengan versi baru atau menghapus folder.
+Data tersimpan di %LOCALAPPDATA%\QuotaBar\quota.json.
+
+Versi ini belum ditandatangani secara digital. Windows mungkin
+menampilkan peringatan. Pastikan sumber unduhan dan nilai SHA-256
+sesuai dengan yang diberikan penjual. Jangan matikan proteksi Windows.

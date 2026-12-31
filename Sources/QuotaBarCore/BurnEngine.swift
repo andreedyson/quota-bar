@@ -153,7 +153,7 @@ public enum BurnEngine {
         let isSaving = verdict(for: provider, now: now) == .save || provider.paceWarning(now: now) != nil
         let surplus = weeklySurplus(provider, now: now) ?? 0
         let period = provider.preset?.period.lowercased() ?? "week"
-        let timer = provider.preset == nil ? provider.session : provider.weekly
+        let timer = provider.preset == nil ? (provider.session ?? provider.weekly) : provider.weekly
         return Recommendation(
             kind: .useHealthy, providerID: provider.id,
             sentence: isSaving ? "Go easy on \(provider.name)" : "Use \(provider.name), it has the most room",
@@ -164,9 +164,6 @@ public enum BurnEngine {
 
     /// When a used-up provider becomes usable again.
     public static func backAt(_ provider: Provider, now: Date) -> Date? {
-        if let weekly = provider.weekly, weekly.effectiveRemaining(at: now) <= emptyThreshold {
-            return weekly.timeLeft(at: now) == nil ? nil : weekly.resetsAt
-        }
-        return provider.session?.timeLeft(at: now) == nil ? nil : provider.session?.resetsAt
+        provider.availableAgain(now: now)
     }
 }

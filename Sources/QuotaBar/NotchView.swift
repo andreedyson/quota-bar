@@ -378,7 +378,26 @@ struct NotchRootView: View {
            let provider = store.providers.first(where: { $0.id == expandedID }) {
             focusedEditor(for: provider)
         } else {
-            if !store.settings.compact {
+            let automatic = store.state.visibleProviders.filter { $0.source != nil }
+            let needsSetup = !automatic.isEmpty && store.state.visibleProviders.allSatisfy { $0.updatedAt == nil }
+            if needsSetup {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(sync.isBusy ? "Checking signed-in tools…" : "No usage connected yet")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text("Sign in to a tool below or use + to enter usage manually.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if sync.isBusy {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Button("Check again") { sync.retryMissing(store: store) }.buttonStyle(ChipButtonStyle())
+                    }
+                }
+                .padding(.vertical, 5)
+                Hairline()
+            } else if !store.settings.compact {
                 NotchBurnBanner(store: store, sync: sync)
                 Hairline()
             } else if let risk = monitor.risk {

@@ -21,6 +21,16 @@ final class UsageSync {
     func reset(_ id: UUID) { statuses[id] = nil }
     func setPreview(account: String, for id: UUID) { statuses[id, default: Status()].account = account }
 
+    func retryMissing(store: AppStore) {
+        for provider in store.providers where provider.isEnabled && provider.updatedAt == nil && provider.source != nil {
+            refresh(provider, store: store)
+        }
+    }
+
+    func setPreviewUnavailable(for id: UUID) {
+        statuses[id] = Status(error: .notInstalled)
+    }
+
     func tick(store: AppStore, isVisible: Bool) {
         for provider in store.providers where provider.isEnabled && provider.source != nil {
             let justReset = WindowKind.allCases.contains { provider[$0]?.hasReset(at: store.now) == true }
@@ -107,7 +117,11 @@ final class UsageSync {
     ) async throws -> Data {
         // Apps opened from Finder do not get the shell's PATH.
         let home = NSHomeDirectory()
-        let folders = ["\(home)/.local/bin", "\(home)/.gemini/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+        var folders = ["\(home)/.local/bin", "\(home)/.gemini/bin", "/opt/homebrew/bin", "/usr/local/bin",
+                       "\(home)/.npm-global/bin", "\(home)/.volta/bin", "\(home)/.bun/bin", "\(home)/.antigravity/antigravity/bin"]
+        if tool == "codex" {
+            folders += ["\(home)/.codex/packages/standalone/current/bin", "/Applications/Codex.app/Contents/Resources"]
+        }
         guard let path = folders.map({ "\($0)/\(tool)" }).first(where: FileManager.default.isExecutableFile(atPath:))
         else { throw LiveUsageError.notInstalled }
         var environment = [

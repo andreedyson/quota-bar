@@ -65,7 +65,17 @@ struct ProviderSection: View {
 
     private var emptyText: String {
         if provider.source == nil { return "No usage yet. Click to set it up." }
-        return sync.status(of: provider.id).error == nil ? "Checking usage…" : "No usage yet. Click to see why."
+        let status = sync.status(of: provider.id)
+        if status.isRunning || status.error == nil { return "Checking usage…" }
+        let tool: String
+        switch provider.source {
+        case .claude: tool = "Claude Code"
+        case .codex: tool = "Codex CLI"
+        case .antigravity: tool = "Antigravity CLI (agy)"
+        case nil: return "Enter usage manually."
+        }
+        if status.error == .notInstalled { return "Install \(tool) and sign in to sync usage." }
+        return "Check your \(tool) sign-in and try again."
     }
 
     private var usedUpText: String {
@@ -82,7 +92,7 @@ struct ProviderSection: View {
                 .lineLimit(1)
                 .layoutPriority(1)
 
-            if provider.source != nil, sync.status(of: provider.id).error != nil {
+            if provider.updatedAt != nil, provider.source != nil, sync.status(of: provider.id).error != nil {
                 Text("Not updating")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color.warning)

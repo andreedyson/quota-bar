@@ -14,7 +14,7 @@ enum PreviewRenderer {
     }
 
     private enum Scene: String, CaseIterable {
-        case closed, busy, pinned, editing, insights, compact, presenting, macGuard, warning
+        case empty, connected, closed, busy, pinned, editing, insights, compact, presenting, macGuard, warning
     }
 
     private static func draw(_ scene: Scene, to url: URL) {
@@ -42,7 +42,27 @@ enum PreviewRenderer {
             p.updatedAt = now
         }
 
-        sync.setPreview(account: "you@example.com", for: store.providers[2].id)
+        if scene == .empty {
+            for p in store.providers {
+                store.update(p.id) { item, _ in
+                    item.updatedAt = nil
+                    item.tickets = []
+                    item.session = nil
+                    item.weekly = nil
+                }
+                sync.setPreviewUnavailable(for: p.id)
+            }
+        } else if scene == .connected {
+            store.update(store.providers[1].id) { p, now in
+                p.session = nil
+                p.weekly = QuotaWindow(remaining: 52, resetsAt: now + 5 * day + 15 * hour)
+            }
+            store.update(store.providers[2].id) { p, now in
+                p.session = QuotaWindow(remaining: 100, resetsAt: now + 5 * hour)
+            }
+        } else {
+            sync.setPreview(account: "you@example.com", for: store.providers[2].id)
+        }
 
         monitor.setPreview(
             thermal: scene == .warning ? .serious : .nominal,
@@ -88,7 +108,7 @@ enum PreviewRenderer {
         case .presenting: 160
         case .editing: 600
         case .pinned: 520
-        case .busy, .macGuard, .insights: 460
+        case .empty, .connected, .busy, .macGuard, .insights: 460
         case .warning: 500
         }
 

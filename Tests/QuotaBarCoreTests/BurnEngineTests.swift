@@ -61,6 +61,22 @@ import Testing
         #expect(pick.sentence.hasPrefix("Go easy"))
     }
 
+    @Test func weeklyOnlyPickUsesItsOwnReset() {
+        let other = provider("Claude", session: (20, hour))
+        for reset: TimeInterval? in [3 * day, nil] {
+            let pro = provider("Codex", weekly: (80, reset))
+            let pick = BurnEngine.recommend([other, pro], pinnedID: pro.id, now: now)
+            #expect(pick.deadline == reset.map { now + $0 })
+        }
+    }
+
+    @Test func waitsForEveryBlockingWindow() {
+        let both = provider("Both", session: (0, 3 * hour), weekly: (0, hour))
+        #expect(BurnEngine.backAt(both, now: now) == now + 3 * hour)
+        let unknown = provider("Unknown", session: (0, nil), weekly: (0, hour))
+        #expect(BurnEngine.backAt(unknown, now: now) == nil)
+    }
+
     @Test func waitsForWhoeverReturnsFirst() {
         let a = provider("A", session: (0, 3 * hour), weekly: (50, 3 * day))
         let b = provider("B", session: (0, 80 * 60), weekly: (50, 3 * day))

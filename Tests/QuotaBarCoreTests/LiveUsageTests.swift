@@ -29,6 +29,29 @@ import Testing
         #expect(usage.weekly == QuotaWindow(remaining: 81))
     }
 
+    @Test func claudeDetectsAccountWindowsOnEveryRefresh() throws {
+        let weekly = "Current week (all models): 19% used · resets Dec 23 at 3pm (Asia/Jakarta)"
+        var p = provider("Claude Max", session: (20, hour))
+        for line in ["", "Current session: Unlimited · 20% used elsewhere",
+                     "Current session: 10% used · 1h of 8h", "Current session: 120% used"] {
+            p.apply(try LiveUsageParser.claude(claudeReply(line + "\n" + weekly), now: now), now: now)
+            #expect(p.session == nil)
+            #expect(BurnEngine.recommend([p], now: now).deadline == date(2026, 12, 23, 15))
+        }
+        let active = "  Current session: 10% used · 3h of 5h · resets Dec 17 at 1pm (Asia/Jakarta)"
+        p.apply(try LiveUsageParser.claude(claudeReply(active + "\n" + weekly), now: now), now: now)
+        #expect(p.session == QuotaWindow(remaining: 90, resetsAt: now + 2 * hour))
+        p.apply(try LiveUsageParser.claude(claudeReply(weekly), now: now), now: now)
+        #expect(p.session == nil)
+    }
+
+    @Test func claudeRejectsImplausibleSessionTimers() throws {
+        for reset in ["Dec 17 at 5pm (Asia/Jakarta)", "Dec 17 at 12pm (Invalid/Zone)"] {
+            let data = try claudeReply("Current session: 10% used · resets " + reset)
+            #expect(try LiveUsageParser.claude(data, now: now).session == QuotaWindow(remaining: 90))
+        }
+    }
+
     @Test func claudeSignedOut() throws {
         let data = try claudeReply("Estimated cost: $0.0000")
         #expect(throws: LiveUsageError.noUsage) { try LiveUsageParser.claude(data, now: now) }
@@ -54,6 +77,31 @@ import Testing
         #expect(usage.weekly?.remaining == 95)
         #expect(throws: LiveUsageError.noUsage) {
             try LiveUsageParser.codex(Data(#"{"id":2,"error":{"code":1,"message":"x"}}"#.utf8))
+        }
+    }
+
+    @Test func weeklyOnlyPlansIgnorePhantomSessions() throws {
+        for plan in ["prolite", "pro", "promax", "business_premium"] {
+            let reading = try LiveUsageParser.codex(Data("""
+            {"result":{"rateLimits":{"planType":"\(plan)","primary":{"usedPercent":1,"windowDurationMins":300}},
+            "rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":3,"windowDurationMins":300,"resetsAt":1797500000},
+            "secondary":{"usedPercent":35,"windowDurationMins":10080}}}}}
+            """.utf8))
+            var p = provider("Codex", session: (95, hour))
+            p.apply(reading, now: now)
+            #expect(p.session == nil)
+            #expect(p.weekly?.remaining == 65)
+        }
+    }
+
+    @Test func codexDoesNotGuessMissingOrDailyDuration() throws {
+        for duration in ["null", "1440", "0"] {
+            let reading = try LiveUsageParser.codex(Data("""
+            {"result":{"rateLimits":{"primary":{"usedPercent":1,"windowDurationMins":\(duration)},
+            "secondary":{"usedPercent":5,"windowDurationMins":10080}}}}
+            """.utf8))
+            #expect(reading.session == nil)
+            #expect(reading.weekly?.remaining == 95)
         }
     }
 
